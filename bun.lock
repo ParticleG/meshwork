@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "neomeshwork",
+      "name": "meshwork",
       "dependencies": {
         "@quasar/extras": "^2.0.3",
         "pinia": "^4.0.2",

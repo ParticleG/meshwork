@@ -1,4 +1,4 @@
-# Quasar App (neomeshwork)
+# Quasar App (meshwork)
 
 ## Install the dependencies
 
