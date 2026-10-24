@@ -2,14 +2,15 @@
 
 ## Status and reading guide
 
-This document defines the **durable target architecture** for Meshwork. It is a design contract, not a description of completed implementation. The repository baseline and planned target are kept separate below so that future code reviews can distinguish facts from intent.
+This document records the **current closed G0–G7 baseline** and defines Meshwork's **durable architectural boundaries**. Product implementation stops at G7 by decision. Optional future possibilities are planning only and remain separate from current implementation so reviews can distinguish facts from uncommitted intent.
 
 Related documents:
 
 - [Documentation index](README.md)
 - [Package system and trust model](package-system.md)
 - [Platform architecture](platform.md)
-- [Implementation roadmap and gates](roadmap.md)
+- [Completed G0–G7 roadmap and gate evidence](roadmap.md)
+- [Optional, uncommitted G8/G9 planning](roadmap-future.md)
 - [Demo and conformance matrix](demos.md)
 
 ## Vision
@@ -23,7 +24,7 @@ The architecture has four goals:
 3. **Replaceable presentation.** Rendering, projection, animation, and input mapping observe or command the simulation; they never decide its rules.
 4. **Local-first operation.** Installed packages, offline play, saves, and replay do not require a server. Remote services are optional capabilities, not a prerequisite for the core loop.
 
-Public package names use the `@meshwork/*` scope. Public framework APIs remain 0.x until the demo gates prove that their abstractions converge; see [the roadmap](roadmap.md).
+Public package names use the `@meshwork/*` scope. Public framework APIs remain 0.x; the completed evidence is recorded in the [G0–G7 roadmap](roadmap.md), while any G8/G9 possibility remains planning only in the [unfinished roadmap](roadmap-future.md).
 
 ## Non-goals
 
@@ -40,13 +41,25 @@ Meshwork is not intended to be:
 
 ## Current baseline
 
-At the time this document was written, the repository is a fresh, single-application Quasar scaffold at its root. It contains the generated `src/` areas, Quasar and TypeScript configuration, frontend dependencies, a `bun.lock`, and the scaffold scripts. It does **not** yet contain the target `apps/` or `packages/` workspace directories, `@meshwork/core`, a PixiJS adapter, a package loader, game implementations, an Elysia server, or the verification suites described here.
+G0 established the root Bun workspace with exactly two workspace paths: `apps/platform-web` and `packages/core`. The Quasar composition root lives at `apps/platform-web`, and the root owns Bun installation, the lockfile, aggregate scripts, and the executable workspace-boundary checker. Its two initial verified play routes were `/#/play/disk-flipping` and `/#/play/falling-blocks`.
 
-The current `package.json` still identifies a generic Quasar project and exposes scaffold-level development, build, formatting/linting, and type-check scripts. A `pnpm-workspace.yaml` is also present, but the target package-management contract is a Bun workspace. Migration to that target is planned work and must happen through the staged gates rather than being treated as complete.
+G1 established the first complete application-local slice without changing that workspace topology. The reviewed browser-free rules implementation lives at `apps/platform-web/src/rulesets/disk-flipping` and executes only through the immutable exact approval `implementationId=meshwork.rules.disk-flipping.g1`, `implementationDigest=sha256:565ae803db22790d47c2219830f2bc699643046b8a48c18ef0c944e33998cd72`, and its command/state/event schema v1 identities. Its internal PixiJS 8.19 presentation and lifecycle-safe host support the verified Disk Flipping route.
+
+G2 closed the second application-local slice. The strict browser-free rules implementation lives at `apps/platform-web/src/rulesets/falling-blocks` and is bound to `implementationId=meshwork.rules.falling-blocks.g2`, `implementationDigest=sha256:209813aa81a76a43904eba81fd4615f16e637d257f9f2c5a2b491e16f24d10c6`. `CORE_SEMANTICS_VERSION=2` adds the reusable future-only logical scheduler, xorshift32 deterministic shuffle with seed zero mapped to the documented nonzero state and invalid restored all-zero state rejected, and generic `grid.ts` multi-cell transforms and collision. Platform-owned keyboard/gamepad semantic mapping and the logical tick driver feed the rules without becoming authoritative; the internal Falling Blocks Pixi presentation and lifecycle-safe host render the resulting snapshots and events. Cross-cadence replay verifies identical decisions, revision sequence, events, final snapshot, and transcript.
+
+G3 historically closed the minimum offline platform without changing workspace ownership. At that gate, app-owned internal package-format mechanics and record services strictly validated declarative `.nmesh` ZIPs, kept `archiveDigest` distinct from canonical `packageDigest`, resolved an exact lock graph and immutable approval tuple, and atomically staged, verified, resolved, and activated with rollback; G7 later moved only those runtime-neutral format mechanics to the supported `@meshwork/package-format@0.1.0` seam. Six bundled packages covered two games, two rules packages, and two bounded JSON/PNG/WebP resource packages. IndexedDB and memory repositories preserve exact identities, protect save/replay pins from deletion, and revalidate every hostile record before deterministic replay under `coreSemanticsVersion=2`. The offline library, import, package detail, recovery, records, and play workflows remain app-owned behind a fixed platform boundary.
+
+G4 is complete. Core now implements validated `square | hex | graph` logical topology with caps of 4,096 locations and 16,384 graph edges plus canonical deterministic neighbors, distances, paths, ranges, and rays. The primary radius-2 axial-hex Micro Tactics slice uses reviewed app-local rules bound to `implementationId=meshwork.rules.micro-tactics.g4` and `implementationDigest=sha256:0f60cf747f55534c91a35bdf7e499f83cd7eb59a7463b5de399643e50b1621ff`. Its host and Pixi renderer derive terrain, occupancy, effect, path, and range overlays from one authoritative snapshot revision; pointer and keyboard produce semantic intents. Square orthographic/isometric adapters are presentation-only, and projection remounts are byte-neutral.
+
+G5 is complete. The fourth app-local slice is fixed 8×8 Match Three under `@meshwork/rules-match-three/v1`, approved only as `implementationId=meshwork.rules.match-three.g5` with `implementationDigest=sha256:96e47734a532953000078063254f1489800c2f83895ac7014c5911b4dcc1f30f`. Its authority fixes six colors, 20 moves, target 1,000, `10 × cleared × depth` scoring, canonical simultaneous-union clearing, gravity, seeded row-major refill, bounded 64 cascades and 64 shuffle attempts, and win-before-last-move-loss ordering. Accepted swaps emit the complete ordered domain-event sequence; full, accelerated, or skipped animation is presentation-only and cannot change revisions, score, moves, RNG, transcript, save, or replay. The package-aware `/#/play/match-three` route and Pixi renderer are current, with additive Match game/rules and Plain/Contrast resource packages, strict theme-v3 interpretation, and exact offline save/replay reopening.
+
+G6 is complete. The fifth app-local slice is Capsule/Virus at `/#/play/capsule-virus`, under approval contract `@meshwork/rules-capsule-virus/v1`, approved only as `implementationId=meshwork.rules.capsule-virus.g6` with `implementationDigest=sha256:ef03df639cf7bf3a1382e347126967c10c89e5800caa5924c6538c438607432b` and exact lock `sha256:3cdf663473296e8992335b91cedf7011dae5dcca0b270dd9ac6918087a552b03`. Its browser-free rules cover linked capsule halves, a seeded nine-pair bag, tick gravity and lock delay, rotation/collision, simultaneous color-run union clearing, reciprocal severing, deterministic gravity waves, synchronous caps, win/loss, and aggregate grounded-lock/scheduler payload validation. G6 converged by reusing existing scheduler, seeded-RNG, multi-cell, collision, event, and replay semantics: it added or changed no core primitive, and the frozen 19-file core tree hashes to `cac2118112a6c30a18f94637828f7e5ed03d90f4610286159dd1787cce9ce204`. The app-owned package, rules, host, renderer, resources, and offline lifecycle extend the static catalog to 18 coordinates. Keyboard, gamepad, and labeled controls; non-color glyphs and an accessible board description; full, accelerated, skipped, and immediate convergence; Plain/Contrast v4 switching; exact replay/save reopening; cancellation-safe activation/recovery with atomic host takeover, cross-tab record ownership, complete rollback equality, and post-commit abort compensation; one-canvas ownership; and offline launch/save are verified without transferring authority to presentation.
+
+G7 is complete. A candidate-first tarball-only proof established the external seam before extraction, then justified exactly one new supported workspace: `packages/package-format` as `@meshwork/package-format@0.1.0`. Its browser-safe root API owns runtime-neutral manifest guards, strict JSON parsing, archive validation, deterministic packing, logical package digesting, and format/quota contracts; its Node-only `meshwork-nmesh` CLI exposes the same authoring mechanics. The app migrated to that package without moving discovery, installation, trust, approvals, locks, activation, cache, records, routes, UX, or renderer ownership. No second consumer justified `ruleset-sdk`, `adapter-pixi`, or `test-kit`, so those remain uncreated candidates or internal seams.
 
 ## Target workspace
 
-The first workspace migration should create only the immediate composition root and proven framework package. Entries marked **candidate** or **deferred** below are architectural destinations, not existing or immediately required directories.
+The closed G0–G7 implementation keeps the composition root, five app-local rulesets, platform persistence/offline UX, semantic input/tick integration, topology/projection contracts, and internal Pixi renderers in `apps/platform-web`; deterministic framework semantics in `packages/core`; and the supported runtime-neutral format seam in `packages/package-format`. Entries marked **candidate** or **optional** below are not existing or scheduled directories.
 
 ```text
 meshwork/
@@ -54,34 +67,34 @@ meshwork/
 ├── bun.lock
 ├── tsconfig.json                 # shared compiler baseline
 ├── apps/
-│   ├── platform-web/             # immediate: Quasar/Vue product composition root
-│   └── platform-server/          # deferred: only after an accepted remote feature
+│   ├── platform-web/             # current: Quasar/Vue product composition root
+│   └── platform-server/          # optional: only after an accepted remote feature
 └── packages/
-    ├── core/                     # immediate: browser-free deterministic framework
-    ├── package-format/           # candidate: extract after a proven second consumer/seam
-    ├── ruleset-sdk/              # candidate: extract after out-of-tree authoring proof
-    ├── first-party-rules/         # deferred: shared web/server rules only if authoritative server play is accepted
-    ├── adapter-pixi/             # candidate: initially internal to platform-web
-    └── test-kit/                 # candidate: extract only after repeated cross-package use
+    ├── core/                     # current: browser-free deterministic framework
+    ├── package-format/           # current: supported runtime-neutral 0.1.0 format API/CLI
+    ├── ruleset-sdk/              # candidate only: no second consumer justified extraction
+    ├── first-party-rules/         # optional: only if an authoritative server becomes a second consumer
+    ├── adapter-pixi/             # candidate only: Pixi remains internal to platform-web
+    └── test-kit/                 # candidate only: no repeated cross-package use justified extraction
 ```
 
-Bun owns workspace installation, the lockfile, scripts, tests, and any optional server execution. Each app or package owns its narrow checks, while the root eventually provides an aggregate `check` command. Deployable composition roots live under `apps/`; reusable runtime-neutral units live under `packages/`. A package must never import an app.
+Bun owns workspace installation, the lockfile, scripts, and tests. Each app or package owns its narrow checks, and the root provides aggregate `check` and clean-check procedures. Deployable composition roots live under `apps/`; reusable runtime-neutral units live under `packages/`. A package must never import an app.
 
 ### Ownership and allowed dependencies
 
-| Unit                                                                                           | Status                    | Owns                                                                                                                                                                              | May depend on                                                                                                                               | Must not depend on                                                                                                                                                          |
-| ---------------------------------------------------------------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/core` (`@meshwork/core`)                                                             | Immediate target          | Deterministic state model, topology and neighborhoods, commands, transitions, events, logical scheduler, seeded RNG, replay contracts and canonical state hashing                 | Type-only or small runtime-neutral libraries that preserve deterministic/browser-free execution; preferably no runtime dependency initially | Apps, Vue, Quasar, Pinia, PixiJS, DOM/browser APIs, Elysia, databases, storage, network, wall clock                                                                         |
-| `apps/platform-web`                                                                            | Immediate target          | Quasar routes and shell, package discovery/install/trust/cache, local library, saves/replays, error UX, input mapping, renderer composition, platform state and local persistence | `@meshwork/core`; Quasar/Vue/Pinia; PixiJS; browser storage and validated platform-owned adapters                                           | Server internals; making UI/render state authoritative; bypassing core transitions to mutate game state                                                                     |
-| App-local authoritative rules in `apps/platform-web/src/rulesets` (or a demo-local equivalent) | Immediate internal seam   | Reviewed first-party static rule implementations and their immutable approval records                                                                                             | Narrow deterministic core contracts and explicitly injected scheduler/seeded-RNG capabilities                                               | Vue, Quasar, Pinia, PixiJS, DOM/browser APIs, app UI/platform modules, network, storage, filesystem/process/environment, wall clock, timers, or ambient/unseeded randomness |
-| `packages/first-party-rules` (name provisional)                                                | Deferred conditional seam | Reviewed browser-free rule implementations shared by web and authoritative server after multiplayer creates a second runtime consumer                                             | `@meshwork/core`; approved runtime-neutral rules contracts                                                                                  | Apps, Vue/Quasar/PixiJS, Elysia/HTTP, storage, network, wall clock, timers, or ambient randomness                                                                           |
-| Pixi host inside `apps/platform-web`                                                           | Immediate internal seam   | Pixi application/canvas lifecycle, render projection, scene synchronization, event-to-animation mapping, picking and visual resources                                             | Core read models/contracts through the web runtime; PixiJS; platform resources                                                              | Rule decisions, seeded RNG, logical scheduling, package installation or persistence policy                                                                                  |
-| Definition/package handling inside `apps/platform-web`                                         | Immediate internal seam   | Validation and activation orchestration for local packages, exact lock graph, trust decisions and rollback                                                                        | Platform storage, schemas, core compatibility contracts                                                                                     | Core mutation outside public commands/transitions; arbitrary package code execution                                                                                         |
-| `packages/package-format` (`@meshwork/package-format`)                                         | Extraction candidate      | Archive manifest/schema/digest contracts and runtime-neutral validation                                                                                                           | Runtime-neutral schema/hash utilities                                                                                                       | Apps, UI, storage policy, dynamic code execution                                                                                                                            |
-| `packages/ruleset-sdk` (`@meshwork/ruleset-sdk`)                                               | Extraction candidate      | Stable ruleset authoring surface proven by external consumers                                                                                                                     | `@meshwork/core`; possibly package-format contracts after both exist                                                                        | Platform state, PixiJS, Vue/Quasar, server internals                                                                                                                        |
-| `packages/adapter-pixi` (`@meshwork/adapter-pixi`)                                             | Extraction candidate      | Reusable Pixi presentation adapter after a second host or stable adapter seam exists                                                                                              | `@meshwork/core`, PixiJS, presentation-only contracts                                                                                       | Quasar routes/stores, package trust policy, persistence, game rules                                                                                                         |
-| `packages/test-kit` (`@meshwork/test-kit`)                                                     | Extraction candidate      | Reused deterministic fixtures, conformance runners, replay assertions                                                                                                             | `@meshwork/core` and explicitly supported package public APIs                                                                               | Product-specific test setup or hidden app internals                                                                                                                         |
-| `apps/platform-server`                                                                         | Deferred                  | A named remote capability: registry/publishing, accounts/cloud saves, replay sharing, or authoritative multiplayer                                                                | Approved public package APIs; Elysia/Bun; persistence chosen for accepted requirements                                                      | Vue/Quasar/PixiJS; client-side platform stores; rules without a complete approved tuple and exact implementation digest                                                     |
+| Unit                                                              | Status                                | Owns                                                                                                                                                                                                                                                                  | May depend on                                                                                                                               | Must not depend on                                                                                                                                                          |
+| ----------------------------------------------------------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/core` (`@meshwork/core`)                                | Current closed G0–G7 baseline         | `CORE_SEMANTICS_VERSION=2`; deterministic state; bounded square/hex/graph topology with canonical path/range/ray queries; commands, transitions, events, scheduler, seeded RNG/shuffle, multi-cell transforms/collision, replay, serialization, and canonical hashing | Type-only or small runtime-neutral libraries that preserve deterministic/browser-free execution; preferably no runtime dependency initially | Apps, Vue, Quasar, Pinia, PixiJS, DOM/browser APIs, Elysia, databases, storage, network, wall clock                                                                         |
+| `apps/platform-web`                                               | Current G0–G7 composition root        | Quasar offline shell; discovery, installation, trust, approvals, locks, activation, cache, records, routes, UX; five play routes and app-local rulesets; internal Pixi renderers; fixed offline/security policy                                                       | `@meshwork/core`; `@meshwork/package-format`; Quasar/Vue/Pinia; internal PixiJS                                                             | Server internals; authoritative UI/render state; package-controlled executable code, worker, frame, or network authority                                                    |
+| App-local authoritative rules in `apps/platform-web/src/rulesets` | Current closed-baseline internal seam | Reviewed first-party static rule implementations and immutable approval records for `disk-flipping`, `falling-blocks`, `micro-tactics`, `match-three`, and `capsule-virus`                                                                                            | Narrow deterministic core contracts and explicitly injected scheduler/seeded-RNG capabilities                                               | Vue, Quasar, Pinia, PixiJS, DOM/browser APIs, app UI/platform modules, network, storage, filesystem/process/environment, wall clock, timers, or ambient/unseeded randomness |
+| `packages/first-party-rules` (name provisional)                   | Optional conditional seam             | Reviewed browser-free rule implementations shared by web and authoritative server only if multiplayer creates a second runtime consumer                                                                                                                               | `@meshwork/core`; approved runtime-neutral rules contracts                                                                                  | Apps, Vue/Quasar/PixiJS, Elysia/HTTP, storage, network, wall clock, timers, or ambient randomness                                                                           |
+| Pixi host in `apps/platform-web/src/renderer/pixi`                | Current closed-baseline internal seam | Pixi application/canvas lifecycle; five snapshot/event presentations; Match event-animation and Capsule convergence modes; presentation-only orthographic/isometric projection and inverse picking; revision-bound overlays and visual resources                      | Core read models/contracts through the web runtime; PixiJS; platform resources                                                              | Rule decisions, seeded RNG, logical scheduling, package installation or persistence policy                                                                                  |
+| Package policy inside `apps/platform-web`                         | Current G7 app-owned seam             | Discovery, installation, trust, approvals, exact locks, activation/preflight/rollback, cache, records, recovery, routes, UX, and renderer composition                                                                                                                 | `@meshwork/package-format`; platform storage; core compatibility contracts                                                                  | Reimplementing supported format mechanics; arbitrary package code execution                                                                                                 |
+| `packages/package-format` (`@meshwork/package-format`)            | Current supported 0.1.0 seam          | Runtime-neutral manifest guards, strict JSON, archive validation, deterministic packing, logical package digesting, format/quota constants and types; Node CLI                                                                                                        | `fflate`; browser/Node standard byte and crypto capabilities                                                                                | Apps, UI, discovery, storage/trust/activation policy, dynamic code execution, private generic canonical/SHA or ZIP/image/parser internals                                   |
+| `packages/ruleset-sdk` (`@meshwork/ruleset-sdk`)                  | Candidate, not extracted              | Possible ruleset authoring surface only after demonstrated independent consumers                                                                                                                                                                                      | `@meshwork/core`; possibly package-format contracts                                                                                         | Platform state, PixiJS, Vue/Quasar, server internals                                                                                                                        |
+| `packages/adapter-pixi` (`@meshwork/adapter-pixi`)                | Candidate, not extracted              | Possible reusable Pixi adapter only after a second host demonstrates a stable seam                                                                                                                                                                                    | `@meshwork/core`, PixiJS, presentation-only contracts                                                                                       | Quasar routes/stores, package trust policy, persistence, game rules                                                                                                         |
+| `packages/test-kit` (`@meshwork/test-kit`)                        | Candidate, not extracted              | Possible shared conformance helpers only after repeated cross-package use                                                                                                                                                                                             | Supported package public APIs                                                                                                               | Product-specific test setup or hidden app internals                                                                                                                         |
+| `apps/platform-server`                                            | Optional and uncommitted              | A separately accepted remote capability                                                                                                                                                                                                                               | Approved public package APIs; server stack chosen for accepted requirements                                                                 | Vue/Quasar/PixiJS; client-side platform stores; unapproved rules identities                                                                                                 |
 
 Allowed dependency direction is therefore:
 
@@ -90,14 +103,13 @@ platform-web composition ─────────► core
      │                               ▲
      ├─► app-local rulesets ─────────┘
      ├─► internal Pixi host ─────────┘
-     └─► internal package host
+     └─► package-format
 
-future adapter-pixi ──────────────► core
-future ruleset-sdk ───────────────► core
-future test-kit ──────────────────► supported public package APIs
-future platform-web ─────────────► first-party-rules ◄──────────── future platform-server
-future platform-server ───────────► supported public package APIs
-
+package-format ─X─► apps
+candidate adapter-pixi ───────────► core
+candidate ruleset-sdk ────────────► core
+candidate test-kit ───────────────► supported public package APIs
+optional platform-web ───────────► first-party-rules ◄──────────── optional platform-server
 packages ─X─► apps
 app-local rulesets ─X─► app UI, platform effects, renderer, or package host
 core ─X─► rulesets, presentation, platform, server, storage, or network
@@ -116,7 +128,7 @@ The boundary is intentionally asymmetric:
 - The platform may cache derived read models but may not create an alternate authoritative game state.
 - The platform maps device input to validated command data; the core determines whether the command is legal.
 - Presentation consumes snapshots/events and may interpolate freely; it may not feed interpolation or animation completion back into rule ordering.
-- Package manifests and save envelopes may refer to core compatibility versions, but package discovery, trust, storage, and activation remain platform responsibilities unless a proven reusable package-format seam is later extracted.
+- Package manifests and archives use the supported runtime-neutral `@meshwork/package-format` contracts, while package discovery, installation, trust, approvals, locks, storage, activation, records, routes, UX, and renderer composition remain platform responsibilities.
 
 ### App-local authoritative-rules seam
 
@@ -128,15 +140,15 @@ The runtime crosses this seam only with copied, validated, and frozen state and 
 
 ### Topology and neighborhood
 
-A board's **topology** describes logical connectivity. The supported topology kinds are exactly `square | hex | graph`:
+A board's **topology** describes logical connectivity. The implemented topology kinds are exactly `square | hex | graph`, capped at 4,096 locations and 16,384 graph edges:
 
-- `square` defines coordinates and explicit neighborhood policy such as orthogonal, diagonal, or eight-way adjacency.
-- `hex` defines one canonical coordinate convention and explicit neighborhood/range behavior.
+- `square` defines integer coordinates and explicit orthogonal, diagonal, or eight-way adjacency.
+- `hex` defines canonical axial coordinates, fixed six-direction adjacency, distance, ranges, and rays.
 - `graph` defines stable node identifiers and explicit edges for irregular maps.
 
-Neighborhood is never inferred from rendering. It is a first-class, validated rule input or topology configuration. Iteration order must be canonical and documented because neighbor ordering can affect deterministic searches, captures, path tie-breaking, and event order.
+Neighbors, distances, paths, ranges, and rays use canonical deterministic iteration and tie-breaking. They are validated logical queries, never inferred from rendering.
 
-A **projection** maps logical locations to presentation coordinates. Orthographic and isometric are projections, not topologies. The same square state and command/replay stream must render through orthographic and isometric projection without changing cell identity, neighbors, legal moves, transition order, RNG consumption, or state hash. A hex topology may likewise have different visual projections without changing its logical adjacency. Projection code belongs in presentation, never in core topology.
+A **projection** maps logical locations to presentation coordinates. Implemented orthographic and isometric square adapters own forward projection, inverse picking, and presentation depth only. Switching or remounting a projection submits no command, consumes no RNG, changes no topology query, and leaves authoritative state bytes and revision unchanged.
 
 ### Board layers and entity store
 
@@ -218,9 +230,9 @@ pointer / keyboard / gamepad / replay
                     + non-authoritative animation
 ```
 
-The active session owns a specific validated game/rules/resource lock graph, deterministic state, scheduler, and RNG. Platform code owns session creation and disposal, persistence checkpoints, user-visible errors, and selection of presentation adapters. A renderer receives an initial complete snapshot followed by revisions/events or explicit resynchronization snapshots. It must tolerate visual cancellation and full rebuild without affecting the session.
+The active session owns a specific validated game/rules/resource lock graph, deterministic state, scheduler, and RNG. Platform code owns session creation and disposal, persistence checkpoints, user-visible errors, and presentation selection. A renderer receives an initial complete snapshot followed by revisions/events or explicit resynchronization snapshots. It must tolerate visual cancellation, resource/projection remount, and full rebuild without affecting the session.
 
-Queries used for input affordances—legal target overlays, paths, ranges, previews—must be deterministic core/rules queries when they reflect legality. Purely visual hit testing maps a screen point through the projection to a logical location, after which the command is still validated authoritatively.
+Legality-bearing terrain, occupancy, effect, path, range, target, and preview overlays come from deterministic core/rules queries against the same immutable authoritative snapshot revision displayed by the renderer. Pointer hit testing and keyboard navigation produce semantic logical intents; neither chooses a path tie-break or creates alternate authority.
 
 ## PixiJS first adapter
 
@@ -242,7 +254,7 @@ The adapter boundary should be written around a small lifecycle contract—mount
 
 ## Quasar feature-local structure
 
-The canonical planned `apps/platform-web/src` layout is shared with the detailed [platform design](platform.md#web-application-organization). It keeps Quasar filename-based routing while leaving workflow ownership inside features:
+The canonical `apps/platform-web/src` layout is shared with the detailed [platform design](platform.md#web-application-organization). It keeps Quasar filename-based routing while leaving workflow ownership inside features:
 
 ```text
 apps/platform-web/
@@ -254,22 +266,23 @@ apps/platform-web/
     ├── features/
     │   ├── library/             # installed games, resources, package details
     │   ├── installer/           # import, validation review, activation result
-    │   ├── play/                # GameHost composition and play chrome
-    │   ├── saves/               # save list, resume, import/export
-    │   ├── replays/             # replay list, playback, import/export
+    │   ├── play/                # current package-aware composition
+    │   ├── saves/               # current app-owned save records
+    │   ├── replays/             # current app-owned replay records
     │   ├── settings/            # input, accessibility, storage, diagnostics policy
     │   ├── developer-tools/     # opt-in inspection and deterministic diagnostics
-    │   ├── registry/            # deferred remote discovery/publishing UI
-    │   ├── account/             # deferred account/cloud UI
-    │   └── multiplayer/         # deferred remote-session UI
+    │   ├── registry/            # optional, uncommitted G8 remote UI
+    │   ├── account/             # optional, uncommitted G9 cloud UI
+    │   └── multiplayer/         # optional, uncommitted G9 session UI
     ├── stores/                  # thin cross-feature Pinia coordination stores
-    ├── rulesets/                # reviewed static, browser-free authoritative rules
-    ├── platform/                # local persistence, package repository, policy services
+    ├── rulesets/                # current five browser-free authoritative rules implementations
+    ├── input/                   # current semantic pointer/keyboard/gamepad mapping
+    ├── platform/                # current local persistence, package repository, policy services
     └── renderer/
-        └── pixi/                # internal first adapter until extraction is justified
+        └── pixi/                # current internal G1–G7 renderers/projections
 ```
 
-This is a target shape, not a claim that these directories exist. Files under `pages/` preserve filename-based route discovery but only delegate to feature-owned views; they do not become a second home for workflow logic. Each feature owns its views, components, composables, route metadata, and feature-local services. Vue components use Composition API and `<script setup lang="ts">`; top-level `stores/` coordinate only genuinely cross-feature platform/UI state, session handles, and derived read models—not a second mutable copy of authoritative simulation state. Cross-feature imports use narrow feature public surfaces, while `renderer/pixi`, `platform`, and `rulesets` retain the dependency restrictions described above.
+This is the feature shape inside the existing `apps/platform-web`. The library, installer, play, record persistence, five rulesets, semantic input, platform services, and `renderer/pixi` areas carry the current G7 app responsibilities; `packages/package-format` owns only supported runtime-neutral format mechanics. Registry, account, multiplayer, public SDK, and extracted-adapter areas remain optional and uncommitted. Files under `pages/` preserve filename-based route discovery but only delegate to feature-owned views; they do not become a second home for workflow logic. Each feature owns its views, components, composables, route metadata, and feature-local services. Vue components use Composition API and `<script setup lang="ts">`; top-level `stores/` coordinate only genuinely cross-feature platform state and do not own simulation.
 
 ## Lifecycle and ownership
 
@@ -278,7 +291,7 @@ Lifecycle responsibility must be explicit so that route changes, hot reload, pac
 ### Platform startup
 
 1. Initialize Quasar services and platform persistence.
-2. Recover the package index and last known atomic activation state.
+2. Recover the package index and last known atomic activation state through the cancellation-safe FIFO activation coordinator.
 3. Validate compatibility metadata before exposing launch actions.
 4. Create no game session or Pixi application until a play surface requests one.
 
@@ -291,7 +304,7 @@ Lifecycle responsibility must be explicit so that route changes, hot reload, pac
 5. Load bounded presentation resources and synchronize a complete snapshot.
 6. Enable input only after both authoritative session and renderer are ready.
 
-Failure before activation leaves the previous package/session intact and yields structured platform errors. Package loading details are specified in [the package system](package-system.md).
+Failure before activation leaves the previous package/session intact and yields structured platform errors. Activation requests are FIFO and cancellation-safe: cancellation, replacement, or recovery cannot publish a stale candidate, corrupt the last known good activation, or leak a session/canvas owner. Package loading details are specified in [the package system](package-system.md).
 
 ### Active operation
 
@@ -301,48 +314,21 @@ The platform serializes command submission per session, advances logical ticks t
 
 Suspend stops platform tick requests and presentation work without inventing core time. Unload disables input, flushes or explicitly abandons pending persistence work, disconnects subscriptions, disposes the Pixi adapter/resources, disposes the session handle, and releases package references. Replacement completes unload before exposing the new active session. Every lifecycle operation should be idempotent or reject invalid transitions deterministically.
 
-## Optional Elysia/Eden boundary
+## Optional remote and restricted-runtime boundaries
 
-`apps/platform-server` is deferred. Elysia is introduced only after one named remote capability is accepted: package registry/publishing, accounts/cloud saves, replay sharing, or authoritative multiplayer. Core play, local package installation, the offline library, local saves, and local replay must continue to function without it.
+No server application or restricted rules runtime exists, is scheduled, or is required. The architectural facts that remain current are the local-first boundary, the prohibition on package-supplied executable code, and the rule that clients cannot become authoritative. Detailed registry and restricted-runtime planning lives only in the [optional G8 plan](roadmap-future.md#g8--optional-registry-and-restricted-runtime); detailed cloud and authoritative-multiplayer planning lives only in the [optional G9 plan](roadmap-future.md#g9--optional-cloud-and-authoritative-multiplayer).
 
-If a server is added, it follows these boundaries:
+## Completed extraction chronology and future threshold
 
-```text
-apps/platform-server/src/
-├── app.ts          # side-effect-free Elysia route/plugin composition
-├── index.ts        # executable Bun entrypoint and process signal handling
-├── eden.ts         # type-only exported application contract
-├── runtime/        # lifecycle-owned jobs, connections, subscriptions
-└── modules/        # feature-local registry/cloud/replay/multiplayer modules
-```
+Directories and package names do not establish reusable architecture; demonstrated consumers do. G7 applied that rule in this completed sequence:
 
-- Importing `app.ts` must not listen on a port, connect indefinitely, or start background jobs.
-- `index.ts` owns process startup, shutdown, signals, and the concrete runtime.
-- `runtime/` resources expose explicit start/stop ownership.
-- `modules/` own vertical remote features rather than generic controller/service layers.
-- Eden may expose a type-only HTTP contract to `platform-web`; the web app must not import server implementations or rely on server internals.
-- The server accepts commands, not client-authored authoritative state, for multiplayer.
-- It executes only complete approved rules tuples bound to the pinned exact `implementationDigest` and applies the conformance-tested `coreSemanticsVersion`.
-- PostgreSQL may hold metadata/canonical records and object storage may hold archives when requirements justify them. Redis is not a default dependency.
+1. G0 began with only `apps/platform-web` and `packages/core`; package-format handling, app composition, authoritative rules, and Pixi presentation remained internal while their responsibilities changed.
+2. G7 packed the explicitly experimental `0.0.0-experimental.g7.1` candidate and proved it through two fresh tarball-only roots before making any supported extraction claim.
+3. The proof exposed and resolved CLI realpath detection, browser crypto, missing production exports, hostile-corpus coverage, historical ZIP identity, and async input-snapshot defects.
+4. Only then was `@meshwork/package-format@0.1.0` extracted. Every app caller moved in one clean cutover, obsolete internal format paths were removed, and packages-never-depend-on-apps remained enforced.
+5. The same evidence rejected extraction of `@meshwork/ruleset-sdk`, `@meshwork/adapter-pixi`, and `@meshwork/test-kit`: no second consumer or repeated supported use justified them. The five rulesets and Pixi host remain app-local/internal.
 
-A future restricted rules runtime is a separate concern from Elysia. It requires a platform-owned deterministic interpreter or bytecode protocol with schema-validated RPC, capabilities, gas/watchdog/message limits, and termination. `import()` or Worker-hosted JavaScript is not treated as a security sandbox.
-
-## Staged extraction policy
-
-Directories and package names do not establish reusable architecture; demonstrated consumers do. Extraction follows these rules:
-
-1. Start with only `apps/platform-web` and `packages/core` in the Bun workspace.
-2. Keep package-format handling, game-definition composition, app-local authoritative rules, and the Pixi host internal to `platform-web` while their responsibilities are still changing.
-3. At G7, the external proof may first pack an explicitly experimental 0.x package-tool candidate from the monorepo. Publishing or packing that candidate for the fixture is test apparatus, not evidence that its API is extracted, stable, or approved.
-4. Use the completed out-of-tree proof to decide whether package-format/tooling has a justified runtime-neutral contract and second consumer, should be revised and exercised again, or should remain internal. Extract `@meshwork/package-format` only after that evidence supports it.
-5. Extract `@meshwork/adapter-pixi` after its lifecycle and data boundary are stable and independent of Quasar/platform policy.
-6. Extract `@meshwork/ruleset-sdk` only after the out-of-tree package gate proves what authors actually need.
-7. Extract `@meshwork/test-kit` only when deterministic fixtures/conformance behavior is duplicated across supported package consumers.
-8. If authoritative multiplayer is accepted, move every server-supported app-local rules implementation and its tests into one runtime-neutral `packages/first-party-rules` workspace (final name decided then). Migrate both `platform-web` and `platform-server` to that single implementation in one clean cutover; duplicate browser/server copies are forbidden. Cloud-only or registry-only features do not justify this package.
-9. Add `apps/platform-server` only for an accepted remote capability, not to make the workspace look complete.
-10. Add shared UI only after at least two real app consumers exist; a single web app keeps its UI local.
-
-Extraction must preserve dependency direction, migrate all consumers, and remove obsolete internal paths in one cutover. An experimental G7 packing artifact remains a candidate until the proof justifies extraction; no speculative candidate is documented as already extracted or stable.
+Any later extraction still requires a real independent consumer, a runtime-neutral contract, complete migration, and removal of obsolete paths. No later extraction is accepted or scheduled; optional G8/G9 extraction planning belongs only in the [unfinished roadmap](roadmap-future.md).
 
 ## Architectural invariants
 
@@ -364,37 +350,39 @@ The following are review-blocking invariants:
 14. Local play, packages, saves, and replay remain functional without a backend.
 15. Multiplayer servers accept commands and remain authoritative; clients do not upload trusted state.
 16. Authoritative multiplayer uses the same runtime-neutral implementation package and `implementationDigest` as the web client; a server must not copy or reimplement app-local rules.
-17. Candidate packages remain internal until their extraction gate is met; an experimental G7 packing candidate does not imply stability.
+17. `@meshwork/package-format@0.1.0` exposes only its documented root API and Node CLI; unextracted candidates remain internal unless new independent evidence justifies them.
 18. Game-specific mechanics compose general contracts and may not branch on a game ID inside core.
 
-## Planned verification
+## Current and optional verification
 
-Verification is introduced with implementation and aligned to [roadmap gates](roadmap.md), not asserted as present today.
+Closed G0–G7 verification is recorded in the [roadmap](roadmap.md). G3 established strict archive/manifest and exact-lock fixtures, record identity and repair, deterministic replay, atomic activation and rollback, production security, and offline browser proof. G4 added complete square/hex/graph conformance, the approved Micro Tactics slice, authoritative query overlays, orthographic/isometric equivalence, additive exact package/resource identities, and offline save/replay proof. G5 added the exact Match Three authority and event contract, deterministic cascades and bounded shuffles, and animation equivalence. G6 added the exact Capsule/Virus approval and lock, unchanged-core convergence, aggregate grounded-lock/scheduler payload validation, an 18-coordinate catalog with strict resource v4 switching, cancellation-safe activation/recovery, host/renderer accessibility and convergence modes, and offline launch/save/replay proof. G7 added the candidate-first external authoring/loading proof, supported package-format 0.1.0 clean cutover, unchanged-platform browser/offline proof, and explicit non-extraction decisions. Remote capabilities remain optional and uncommitted.
 
 ### Core conformance
 
 - Browser-free Bun tests run the same fixtures repeatedly and compare canonical state/event/RNG hashes.
-- Topology fixtures cover square, hex, and graph neighborhoods, canonical iteration, ranges, paths, and tie-breaking.
-- Projection tests prove that orthographic and isometric views map the same square logical state without changing simulation output.
+- Topology fixtures cover complete square, hex, and graph neighborhoods, canonical iteration, distance, path, range, ray, malformed-input, and deterministic tie-breaking behavior.
+- Orthographic/isometric equivalence is a closed G4 presentation proof: projection switches preserve commands, events, snapshots, transcripts, and hashes and never add a core topology variant.
 - Transition tests cover acceptance, rejection without partial mutation, event ordering, and previous-state immutability.
 - Scheduler tests cover equal-tick ordering, cancellation, restore, large tick advancement, and independence from wall clock.
 - RNG golden vectors cover seed initialization, bounded draws, shuffle, serialization/restore, and exact draw counts.
 - Replay tests run under different simulated render cadences and require identical checkpoints and final hashes.
+- Match Three seed-8 multi-cascade goldens are state `89738df8203f6b2c40b3ef0b1e9609e7e5f661acb6203cc420dffd0eda6d3008`, revision `b6a01edc902dec3a3a67212bd9a37dc04cfe4ef3443758a5b0a3f56eb23c821a`, transcript `0c3b510de5e0bf6eaba6ddc0beafcaf7b95ae202a67ad74393b4517404270daa`, and RNG value `502002592` after 11 draws; seed-2 shuffle goldens are state `feb650b77844847de5f2c54c77c2827675defc334fba397610ae27f6bb95e4c2`, revision `eedda6e3edcde40c03c68a93f19f25c6d26236816bd3bc8d540f997c825a5ee8`, transcript `205b0c35de3f702826bc219fe3b1a62a6a8ed91632f8aaaf9c28da848440e983`, five attempts, and 318 draws.
+- Capsule/Virus goldens are snapshot `2f30a3fd5c03bb61f9ed6e80a440355a68f12c4e2e6c7020967dc23928d978e7`, transcript `fee1984d5dc9eb6efe7fed7841336094905dd1ed08787826d47b4653d27c707f`, revision `667940e12949c463452c08de59632541f5356d498d4560dec5ab814ef9df715d`, and authoritative facts `cae08629b9c40a64889db544dd92bf2c6e138025e1112ab05ee8ba6a3406a64b`; they prove deterministic convergence without adding or changing a core primitive.
 
 ### Platform and adapter verification
 
-- Lifecycle tests cover mount, ready, suspend, resume, unload, replacement, failed load rollback, and repeated disposal.
-- Pixi smoke scenarios render a complete snapshot, consume events, resize, skip animations, resynchronize, and dispose without changing authoritative hashes.
-- Input tests prove pointer/keyboard/gamepad mappings create commands rather than direct state mutations.
-- Persistence tests round-trip exact package locks, scheduler/RNG state, saves, and replay, including compatibility failure UX.
-- Package tests cover malformed archives, path normalization, digest mismatch, quotas, forbidden content, atomic activation, and recovery; see [package-system.md](package-system.md).
+- Lifecycle coverage proves cancellation-safe FIFO activation, recovery, mount, ready, suspend, resume, unload, replacement, atomic host takeover, failed-load rollback with complete equality, post-commit abort compensation, repeated disposal, and one active canvas owner.
+- Pixi smoke scenarios render complete snapshots, consume events, resize, exercise full/accelerated/skipped/immediate Capsule convergence, switch Plain/Contrast v4 resources, resynchronize, and dispose without changing authoritative hashes.
+- Input and accessibility coverage proves keyboard/gamepad/labeled controls create commands rather than direct state mutations, non-color glyphs and an accessible board description remain available, and axe-core 4.12.1 reports zero WCAG A/AA violations, with one indeterminate overlap-contrast check.
+- Persistence coverage proves exact package locks, scheduler/RNG state, aggregate grounded-lock/scheduler payload validation, hostile save/replay revalidation, deterministic convergence, exact Capsule replay/save reopening, cross-tab record ownership, repository repair, missing/corrupt dependency recovery, and offline launch plus save.
+- Package coverage rejects corruption, truncation, traversal, normalized/case collisions, quota and decompression excess, image/type violations, missing/incompatible/unapproved dependencies, stale/interrupted confirmation, and invalid upgrades while preserving the prior activation. Browser proof covers all five routes with one canvas and no errors; the library game grid responds at 5/3/2/1 columns.
 
 ### Architectural fitness checks
 
-- Static dependency checks reject app imports from packages and forbidden framework imports in `packages/core`.
-- Package-local format, lint, type, and test commands are aggregated by the root Bun `check` command once the workspace exists.
-- The [demo suite](demos.md) acts as falsification rather than showcase: Disk Flipping proves captures/turns, Falling Blocks proves tick/RNG/replay behavior, micro-tactics proves hex/graph/layers and projection separation, Match-3 proves event-driven cascades, and Capsule/Virus tests composition without new core primitives.
-- An out-of-tree game package is required before SDK/package-format stabilization.
+- Static dependency checks reject app imports from packages, forbidden framework imports in `packages/core`, and package-format imports of platform/core source.
+- Package-local checks are aggregated by the root workspace.
+- The [demo suite](demos.md) acts as falsification rather than showcase: Disk Flipping proves captures/turns, Falling Blocks proves tick/RNG/replay behavior, Micro Tactics proves topology/projection separation, Match Three proves cascades/shuffles plus event-driven animation independence, Capsule/Virus proves convergence through the same core primitives, and the G7 fixture proves the supported format seam out of tree.
+- G7 verification passed boundary 25/66, rules digest 6/7, package-format 74/251, core 92/3,689, and web 566/5,748; all five built-in routes rendered one canvas with no browser errors and the production build passed.
 
 ## `wedeep-farm` pattern decisions
 
@@ -406,13 +394,13 @@ Meshwork uses `wedeep-farm` as a source of proven repository organization patter
 - Bun-owned installation, lockfile, scripts, tests, and package-local commands with one root aggregate `check`.
 - The rule that packages never depend on apps.
 - Feature-local Quasar frontend organization, with global/shared areas kept narrow.
-- If a server is justified: side-effect-free `app.ts`, executable `index.ts`, lifecycle-owned `runtime/`, feature-local `modules/`, and an Eden type-only contract.
+- No server-side repository pattern is adopted at G7; any optional G8/G9 architecture remains planning only in the [unfinished roadmap](roadmap-future.md).
 
-### Deferred until demonstrated need
+### Optional only after demonstrated need
 
 - Any server application and Elysia/Eden integration.
 - Shared UI packages.
-- Additional reusable packages beyond `@meshwork/core`.
+- Additional reusable packages beyond `@meshwork/core` and `@meshwork/package-format`.
 - Database, object-storage, background-job, and deployment topology decisions.
 - Restricted rules-runtime infrastructure.
 

@@ -2,7 +2,7 @@
 
 ## Status and purpose
 
-This document defines planned validation work for Meshwork. The repository baseline is a fresh Quasar scaffold; the demos, packages, fixtures, renderer adapter, and checks described here are target architecture, not implemented behavior.
+G0–G7 are complete, and product implementation stops at G7 by decision. The repository supplies five approval-bound probes through one offline product path. G6 completed Capsule/Virus linked-half falling, seeded bag, lock delay, simultaneous color-run clearing, reciprocal severing, deterministic gravity waves, event-driven convergence presentation, and the additive 18-coordinate catalog without adding or changing a core primitive. G7 then proved the out-of-tree seam candidate-first and extracted only supported `@meshwork/package-format@0.1.0`; packages remain declarative, and the five rulesets and Pixi remain app-local/internal. G8/G9 appear only in the unfinished roadmap as optional, uncommitted planning; neither is accepted, scheduled, implemented, or required.
 
 The demos are framework probes, not product scope. Each one exists to stress a different combination of deterministic simulation, topology, package loading, persistence, input translation, and presentation. A demo passes only when it supplies evidence for its gate and remains free of demo-specific branches in shared framework code.
 
@@ -10,7 +10,8 @@ Related documents:
 
 - [Architecture](./architecture.md) defines ownership, dependency direction, and authoritative boundaries.
 - [Package system](./package-system.md) defines artifact formats, trust, activation, locks, and resource identity.
-- [Roadmap](./roadmap.md) defines gate order and delivery dependencies.
+- [Completed Roadmap](./roadmap.md) records the G0–G7 gate order and accepted evidence.
+- [Unfinished Roadmap](./roadmap-future.md) contains optional, uncommitted G8/G9 planning only.
 
 ## Validation principles
 
@@ -24,51 +25,105 @@ Related documents:
 
 ## Gate and stress matrix
 
-| Order                            | Probe                                               | Primary mechanics                                                         | Core capability stressed                                                              | Platform/package stress                                                                                     | Presentation/input stress                                                               | Main assumption it may falsify                                                                                                            |
-| -------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| G1                               | Disk Flipping                                       | Eight-direction capture, legal moves, pass, terminal scoring              | Square neighborhoods, command validation, turn transitions, derived move sets         | Reviewed static first-party rules and bundled first-party resources; no package installation                | Pointer-to-cell commands; minimal PixiJS board; launch, suspend, restart, unload        | A small general command/state/event core can express a complete board game without embedding game identity                                |
-| G2                               | Falling Blocks                                      | Fixed-step falling, rotation, wall kicks, locking, row clears, seeded bag | Logical ticks, multi-cell transforms, collision, deterministic RNG, replay            | A second reviewed static rules module and bundled first-party resources sharing the same internal contracts | Keyboard/gamepad translation; variable render cadence; launch, suspend, restart, unload | Tick-driven real-time-feeling play can remain deterministic and renderer-independent                                                      |
-| G3 cumulative retrofit for G1/G2 | Two-resource-pack and package-lifecycle equivalence | Identical play under two visual/audio/localization selections             | No rule behavior may depend on resource data                                          | Install, activate, switch, failed-activation rollback, exact locks/digests, cache, reload, unload           | Hot renderer remount without state mutation                                             | Resource selection is presentation-only and package lifecycle cannot contaminate simulation                                               |
-| G4                               | Micro-tactics                                       | Terrain, occupancy, effects, movement/path/range, phased turns            | Hex or graph adjacency, path queries, layered state, effect resolution                | Multiple bounded maps and resources through the completed G3 package path                                   | Selection, path/range overlays, camera projection switch                                | Topology and projection are genuinely separate and core abstractions handle non-square play                                               |
-| G5                               | Match-3                                             | Atomic swap, match detection, cascades, seeded refill and shuffle         | Transactional resolution, event sequences, deterministic stabilization                | Fixture boards and theme-independent resources                                                              | Event-driven animation queue and temporary input gating                                 | Animation can follow a multi-stage resolution without controlling its order                                                               |
-| G6, last demo                    | Capsule/Virus                                       | Falling linked halves, rotation, lock, color matching, gravity, win/lose  | Composition of tick, transform, matching, cascade, and deterministic RNG capabilities | Final combined definition and resource lifecycle regression                                                 | Falling-piece controls plus event-driven clear/gravity animation                        | Prior primitives compose without a new core primitive; failure identifies an architectural seam rather than a reason for a game-ID branch |
+| Order                          | Probe                                               | Primary mechanics                                                                                   | Core capability stressed                                                                                                                                         | Platform/package stress                                                                                                                            | Presentation/input stress                                                                           | Main assumption it may falsify                                                                                     |
+| ------------------------------ | --------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| G1                             | Disk Flipping                                       | Eight-direction capture, legal moves, pass, terminal scoring                                        | Square neighborhoods, command validation, turn transitions, derived move sets                                                                                    | Reviewed static first-party rules and bundled first-party resources; no package installation                                                       | Pointer-to-cell commands; minimal PixiJS board; launch, suspend, restart, unload                    | A small general command/state/event core can express a complete board game without embedding game identity         |
+| G2                             | Falling Blocks                                      | Fixed-step falling, rotation, wall kicks, locking, row clears, seeded bag                           | Logical ticks, multi-cell transforms, collision, deterministic RNG, replay                                                                                       | A second reviewed static rules module and bundled first-party resources sharing the same internal contracts                                        | Keyboard/gamepad translation; variable render cadence; launch, suspend, restart, unload             | Tick-driven real-time-feeling play can remain deterministic and renderer-independent                               |
+| G3 complete retrofit for G1/G2 | Two-resource-pack and package-lifecycle equivalence | Identical play under two declarative resource selections                                            | No rule behavior depends on resource data                                                                                                                        | Strict install, exact activation, switch, rollback, exact locks/digests, persistence, offline restart                                              | Renderer remount without state mutation                                                             | Resource selection is presentation-only and package lifecycle cannot contaminate simulation                        |
+| G4 complete                    | Micro Tactics                                       | Terrain, occupancy, effects, movement/path/range, phased turns                                      | Bounded square/hex/graph adjacency; deterministic paths, ranges, rays, layered state                                                                             | Additive Micro game/rules plus resource-theme v2 through the exact G3 package path                                                                 | Semantic pointer/keyboard intents; revision-bound overlays; projection remount                      | Topology and projection are separate and non-square play needs no game-specific core branch                        |
+| G5 complete                    | Match-3                                             | Fixed 8x8 board; atomic swap; canonical matches/cascades; seeded refill and bounded shuffle         | `@meshwork/rules-match-three/v1`; `meshwork.rules.match-three.g5`; transactional simultaneous-union resolution and ordered events                                | Current `src/rulesets/match-three/`, host/renderer paths below; the first 14 coordinates; exact Match lock and seed-8/seed-2 hashes recorded below | Semantic pointer/keyboard swaps; presentation-only full/accelerated/skipped animation               | Animation follows a complete multi-stage resolution without controlling its order                                  |
+| G6 complete, fifth demo        | Capsule/Virus                                       | Falling linked halves, rotation, lock delay, simultaneous color runs, gravity waves, win/loss       | `@meshwork/rules-capsule-virus/v1`; `meshwork.rules.capsule-virus.g6`; reuse of tick, transform, matching, cascade, and RNG semantics with no new core primitive | Current rules/host/renderer/test paths below; 18 coordinates; exact Capsule lock and golden hashes recorded below                                  | Keyboard/gamepad/labeled controls; non-color glyphs; full/accelerated/skipped/immediate convergence | Prior primitives compose without a new core primitive, confirming the boundary before G7 extraction                |
+| G7 complete                    | Out-of-tree declarative fixture                     | Author/validate/pack through declared root API and CLI; install and play through unchanged platform | Runtime-neutral manifest/archive/digest/strict-JSON contracts in `@meshwork/package-format@0.1.0`                                                                | Two fresh tarball-only roots; negative subpath/workspace/core/platform/file-dependency probes; exact fixture identities                            | Bundled approved Disk rules; legal revision 0→1; one canvas; exact offline reload                   | Candidate-first evidence can justify one narrow supported extraction without moving product policy or native rules |
 
-Capsule/Virus is deliberately last. It is the convergence test: it combines capabilities already forced by Falling Blocks and Match-3 and should not introduce a new core primitive. If it does, the proposed primitive must also be demonstrably generic and useful outside that demo, or the architecture has failed the convergence gate.
+Capsule/Virus was deliberately last. It completed the convergence test by combining capabilities already forced by Falling Blocks and Match-3 without introducing a new core primitive. The frozen 19-file core tree remained unchanged.
 
-## Planned layout convention
+## Current G0–G7 layout convention
 
-The initial workspace remains intentionally small:
+The workspace remains intentionally small. All five rules/host/renderer slices plus platform package policy, persistence, UI, service-worker, topology/projection, and fixtures are current; supported runtime-neutral format mechanics live in `packages/package-format`:
 
 ```text
 apps/
   platform-web/
     src/
-      features/library/          # install, activate, launch, rollback UX
-      features/play/             # input mapping and renderer composition
-      demos/                     # reviewed browser-free first-party rules and demo definitions
+      features/play/
+        game-host.ts                    # current G1 Disk Flipping host
+        falling-blocks-game-host.ts     # current lifecycle-safe G2 host
+        micro-tactics-game-host.ts      # current lifecycle-safe G4 host
+        match-three-game-host.ts        # current lifecycle-safe G5 host
+        capsule-virus-game-host.ts      # current lifecycle-safe G6 host
+        logical-tick-driver.ts          # shared platform tick driver
+      input/                            # current semantic device-to-intent mapping, including capsule-virus.ts
+      pages/index/play/[gameId].vue     # current five-game route wrapper; Capsule route /#/play/capsule-virus
+      rulesets/
+        disk-flipping/                  # current reviewed G1 browser-free rules
+        falling-blocks/                 # current reviewed G2 browser-free rules
+        micro-tactics/                  # current reviewed G4 browser-free rules
+        match-three/                    # current reviewed G5 browser-free rules
+        capsule-virus/                  # current reviewed G6 browser-free rules
+      renderer/pixi/
+        micro-tactics-renderer.ts       # current G4 revision-bound overlays/projections
+        match-three-renderer.ts         # current G5 event-driven renderer
+        match-three-presentation.ts     # current G5 presentation-only animation scheduler
+        capsule-virus-renderer.ts       # current G6 event-driven renderer
+        capsule-virus-presentation.ts   # current G6 convergence scheduler
     test/
-      demos/                     # headless demo tests, replays, and game-specific fixtures
-    public/                      # platform-owned static files only
+      falling-blocks-cadence.test.ts
+      falling-blocks-game-host.test.ts
+      falling-blocks-input.test.ts
+      falling-blocks-presentation.test.ts
+      falling-blocks-renderer.test.ts
+      match-three-game-host.test.ts
+      match-three-input.test.ts
+      match-three-play-ui.test.ts
+      match-three-presentation.test.ts
+      match-three-renderer.test.ts
+      capsule-virus-game-host.test.ts
+      capsule-virus-input.test.ts
+      capsule-virus-play-ui.test.ts
+      capsule-virus-presentation.test.ts
+      capsule-virus-renderer.test.ts
+      platform/packages/                # current package validation and resolver tests
+      package-*.test.ts                 # current package repository, install, launch, and UI tests
+      rulesets/falling-blocks/           # current G2 rules and validation tests
+      rulesets/match-three/              # current G5 rules and validation tests
+      rulesets/capsule-virus/            # current G6 rules, fixtures, evidence, and validation tests
 packages/
   core/
-    src/                         # runtime-neutral deterministic contracts and simulation
-    test/fixtures/
-      topology/                  # square, hex, graph conformance data
-      rng/                       # game-neutral seeded-RNG vectors
-      scheduler/                 # game-neutral logical-tick fixtures
-      contracts/                 # game-neutral command/state/event fixtures
-test/fixtures/packages/
-  games/                         # valid and invalid .nmesh fixture archives
-  rules/                         # approval records and rule-package identity fixtures
-  resources/                     # bounded PNG/WebP/JSON resource archives
-  locks/                         # exact resolved graphs and archive digests
+    src/                                # runtime-neutral deterministic contracts and simulation
+    test/fixtures/                      # game-neutral conformance fixtures
+  package-format/
+    src/                                # supported browser-safe 0.1.0 root API and private internals
+    test/                               # format, hostile archive, packing, and CLI conformance
 ```
 
-These are planned ownership locations, not evidence that the directories exist. Reviewed first-party rules and all game-specific headless tests, replays, and fixtures stay under `apps/platform-web`; `packages/core` retains only game-neutral topology, RNG, scheduler, and contract fixtures. Rules modules are statically imported by the app, are browser-free, and pass an import-boundary check that rejects DOM/browser globals, network, filesystem, process environment, clocks, and other ambient authority. They may import the pure core contracts, but core never imports app or game code.
+The five gameplay paths and G3–G7 package/record/platform fixtures are current. Reviewed first-party rules and all game-specific headless tests, replays, and fixtures stay under `apps/platform-web`; `packages/core` retains only game-neutral topology, RNG, scheduler, grid, and contract fixtures. Rules modules are statically imported by the app, browser-free, and ambient-authority-free.
 
-Definition parsing, package loading, and the PixiJS host stay internal to `apps/platform-web` until a second consumer or a clear seam justifies extraction. `packages/core` owns only runtime-neutral deterministic contracts and game-neutral conformance fixtures. If that proof arrives, the intended public candidates are `@meshwork/package-format`, `@meshwork/ruleset-sdk`, `@meshwork/adapter-pixi`, and `@meshwork/test-kit`. No package may depend on an app.
+Manifest/archive validation, deterministic packing, logical digesting, strict JSON, and public format limits are supported through `@meshwork/package-format@0.1.0`. Discovery, installation, semantic preflight, exact-lock/approval resolution, persistence, save/replay validation, offline lifecycle, UX, and Pixi hosts remain internal to `apps/platform-web`. G8 registry/restricted-runtime and G9 cloud/multiplayer are optional and uncommitted.
 
 Fixture archives use schema-valid scoped IDs such as `@meshwork/demo-disk-flipping`, `@meshwork/rules-disk-flipping`, and `@meshwork/resource-plain`, not third-party product names. Resource packs are separate from rules and game composition. Each fixture lock pins the logical `packageDigest`, exact-byte `archiveDigest`, dependencies, and the approved rules tuple required by the [package system](./package-system.md).
+
+### G3 cumulative retrofit evidence
+
+- Six bundled packages provide two games, two declarative rules packages, and two bounded resource packages. Strict fixtures cover quota, corruption, truncation, traversal, normalized/case collisions, size/decompression/image/type limits, missing/incompatible/unapproved dependencies, abort/stale/interrupted confirmation, invalid upgrade rollback, pins, hostile records, and repository repair.
+- A clean browser install populated the versioned build-generated CacheStorage set, including boot chunks. After explicit HTTP-cache clearing, offline reload succeeded.
+- Stored Disk replay reopened strictly to its deterministic result; a Disk save resumed and accepted the next legal command. Resource swapping preserved authority.
+- Falling Blocks launched, a hard drop reached paused score 2/tick 21, and both save and replay persisted. A corrupt archive was rejected while the prior activation survived; uninstall review showed the exact save/replay pins.
+- Production response headers enforced `worker-src 'self'`, `connect-src 'self'`, `require-trusted-types-for 'script'`, and `trusted-types vue meshwork-offline-worker`; `/sw.js` was no-cache, `meshwork-offline-worker` could create only `/sw.js`, and direct `innerHTML` plus a `default` Trusted Types policy were blocked.
+- Axe reported zero WCAG A/AA violations on library, records, and play. Manual contrast review measured 6.56 for the active badge and 4.61 for the installed badge; the shell header was visually high contrast. Browser console/errors were empty.
+
+## Current usability corrections
+
+These are corrections and first-party demo enhancements within the existing offline product, not implementation of G8/G9. The historical gate hashes, catalog counts, and measurements below remain evidence for their original releases.
+
+- **Records:** every replay is verified completely before presentation, then plays recorded commands and logical ticks from the initial state. Play/pause, restart, and progress are available; input remains disabled after pause or completion. Saves instead resume the verified final state and remain interactive.
+- **Match Three:** a separate moving-piece layer interpolates both swapped pieces, surviving falling pieces, and ordered refill stacks across cell boundaries. Full, accelerated, skipped, and reduced-motion presentation preserve the same authoritative result. On the default seed-8 board, swap row 1, column 5 with row 1, column 6 to observe a cascade ending at score 160 with 19 moves remaining.
+- **Falling Blocks v2:** `src/rulesets/falling-blocks-v2/` implements an authoritative next-five queue, Hold once per locked piece, and [Guideline SRS](https://tetris.wiki/Super_Rotation_System) with separate ordered JLSTZ/I kick tables and unchanged O occupancy. C or Shift holds; the Hold button and colored piece previews expose the same state. Rules remain app-local under `meshwork.rules.falling-blocks.v2`, with source-closure digest `sha256:552120ca194905fb0a4d7a410ea62298c6e5c4a40c71b40100e0c7f008e17e15`.
+- **Compatibility:** the catalog adds Falling game/rules 0.2.0 and Plain/Contrast resources 0.5.0 without replacing any of the original 18 coordinates. Library activation and launch honor the selected package/archive pair. Existing v1 sessions offer an explicit **Use updated demo** action; v1 records retain their exact native implementation and resource locks.
+- **Offline shell:** the build precaches icons and root favicon files as well as generated chunks. The unsupported meta `frame-ancestors` directive is omitted while the production HTTP framing restriction and Trusted Types allowlist remain enforced.
+
+Manual package artifacts generated for local testing are in ignored `dist/manual-packages/`: import `falling-blocks-hold-srs-0.2.0.nmesh`, confirm installation, then choose **Verify and launch** in Library. It is a distinct declarative `@local/falling-blocks-hold-srs@0.2.0` game using the supported v2 native rules. The updated app already installs its dependencies; their exact rules, Plain, and Contrast archives are also provided in that directory. The archive contains configuration, not executable rules.
+
+Browser smoke verified timed v1/v2 Falling replay, pause/restart and read-only behavior, v1 Save continuation after explicit upgrade, real local package installation and launch, Hold reset after lock, wall rotation, and Match swap/refill motion captured from the actual Pixi canvas. Network-disabled reload returned HTTP 200 for all five referenced favicon/icon requests without application console errors.
 
 ## Demo specifications
 
@@ -85,7 +140,7 @@ Fixture archives use schema-valid scoped IDs such as `@meshwork/demo-disk-flippi
 
 #### Capability and layout
 
-This probe stresses command validation, square coordinates, eight-way neighborhoods, simultaneous multi-line mutation, legal-action derivation, pass semantics, and terminal-state derivation. Its reviewed browser-free rules definition is planned under `apps/platform-web/src/demos/disk-flipping/`; its canonical headless tests and fixtures belong under `apps/platform-web/test/demos/disk-flipping/`; package archives, approval fixtures, and original resources belong under `test/fixtures/packages/`.
+This completed probe stresses command validation, square coordinates, eight-way neighborhoods, simultaneous multi-line mutation, legal-action derivation, pass semantics, and terminal-state derivation. Its reviewed browser-free rules and immutable approval binding live at `apps/platform-web/src/rulesets/disk-flipping/`; presentation lives at `apps/platform-web/src/renderer/pixi/` and `/#/play/disk-flipping`. G3 composes these app-local seams through internal packages without implying a public SDK.
 
 #### Input and presentation
 
@@ -109,7 +164,7 @@ A pointer press is translated by the platform from screen coordinates through th
 
 #### Renderer and package lifecycle checks
 
-For G1, use only the bundled first-party resource, then launch, suspend, restore, restart, and unload. On unload, remove the Pixi application/stage ownership, ticker subscriptions, resize observers, pointer listeners, textures owned by the mount, and Vue/Quasar subscriptions. Repeated mount/unmount must not duplicate a placement command. Resource-pack switching, exact-lock reload, and failed-activation rollback are cumulative G3 retrofit checks, not G1 prerequisites.
+G1 originally used only bundled first-party presentation and proved launch, suspend, restore, restart, and unload. G3 now supplies the cumulative resource-pack switch, exact-lock reload, record persistence, offline restart, and failed-activation rollback checks without changing the G1 authority hashes. Repeated mount/unmount must not duplicate a placement command or leak Pixi, ticker, observer, pointer, texture, or Vue/Quasar ownership.
 
 #### Falsification target
 
@@ -129,7 +184,7 @@ This demo falsifies the initial architecture if complete turn/pass/end behavior 
 
 #### Capability and layout
 
-This probe stresses fixed logical ticks, seeded RNG, multi-cell occupancy, transform validation, ordered fallback candidates, collision, lock/clear transitions, and replay independent of wall clock. Planned rules files follow `apps/platform-web/src/demos/falling-blocks/`; headless tests and fixtures follow `apps/platform-web/test/demos/falling-blocks/`; package approval and resource fixtures follow `test/fixtures/packages/`.
+This completed probe stresses fixed logical ticks, seeded xorshift32 shuffle with documented zero-seed normalization and invalid restored-zero-state rejection, multi-cell occupancy and transforms through generic `grid.ts` collision helpers, ordered fallback candidates, lock/clear transitions, and replay independent of wall clock. Its strict approval-bound browser-free rules live at `apps/platform-web/src/rulesets/falling-blocks/`; tests live at `apps/platform-web/test/falling-blocks-*.test.ts` and `apps/platform-web/test/rulesets/falling-blocks/`; keyboard/gamepad mapping lives at `apps/platform-web/src/input/falling-blocks.ts`; the platform tick driver and lifecycle host live at `apps/platform-web/src/features/play/logical-tick-driver.ts` and `apps/platform-web/src/features/play/falling-blocks-game-host.ts`; Pixi presentation lives under `apps/platform-web/src/renderer/pixi/`. The rules approval pins `implementationId=meshwork.rules.falling-blocks.g2` and `implementationDigest=sha256:209813aa81a76a43904eba81fd4615f16e637d257f9f2c5a2b491e16f24d10c6`.
 
 #### Input and presentation
 
@@ -146,90 +201,84 @@ Keyboard and gamepad controls map to semantic commands such as move, rotate, sof
 - **RNG-non-consumption:** rejected transforms and renderer remounts do not advance RNG.
 - **Renderer-only-suspension:** suspend only the renderer while a test-controlled tick source continues the recorded logical-tick stream, then remount from the current authoritative snapshot.
 
-#### Behavioral acceptance
+#### Behavioral acceptance and evidence
 
-- Every cadence run consumes the identical recorded command/tick stream and yields identical per-tick canonical hashes, RNG state, bag cursor, event ordering, score, and terminal result.
-- Wall kicks are attempted in declared order and are not chosen by object/map enumeration.
-- Lock and clear are authoritative transitions; animation completion is irrelevant to next-piece availability.
-- A saved replay resumes at a pinned tick and reaches the uninterrupted run's final hash.
+- Cross-cadence replay proved identical authoritative output, with decision hash `aaf2d70a798dea497919de77025dd387bb0df6c3e0eba32ff04b1ec63d6d1ee3`, revision-sequence hash `49adaf78f4a9a7d28f2bfd913a48735a5b034484237964416b926ec4f9e9ceb7`, event hash `1680629e950d66d507ec09675aa455d932b586b42846847294e46a3862cbeb15`, final-snapshot hash `3f49e83af66699ff0052fc7dd50236c5cf17d4c260d90f90bd274b65ed482a29`, and transcript hash `08bf2f2fe7a98ede2d08706740ed71e36946b48360e634d70053dde0ffee92ec`.
+- Wall kicks are attempted in declared order; lock and clear are authoritative transitions, and animation completion is irrelevant to next-piece availability.
+- Browser proof reached a nonblank terminal game at tick 131; button hard drop scored 36, keyboard move/rotate/hard-drop scored 34 at tick 2, and pause held tick 79 for 1.2 seconds before resume reached tick 80.
+- Route switching left canvas counts at Disk/unsupported/Falling `1/0/1`, with no console errors. Host tests cover pause/visibility suspension, restore, restart, unload, and cross-cadence replay without duplicate owned lifecycle resources.
 
 #### Renderer and package lifecycle checks
 
-At G2, use the bundled first-party resource and verify launch, host-policy pause/visibility suspension, restore, restart, and unload. A host pause stops local ticks; it is not compared to an unpaused run. In the separate renderer-only suspension test, the test-controlled tick source continues and state advances exactly as in the same recorded stream while no renderer is mounted. Unload cancels keyboard/gamepad subscriptions, logical-tick scheduling owned by the play session, Pixi tickers, observers, and resource handles. Resource-pack switching and exact-lock reload are cumulative G3 retrofit checks, not G2 prerequisites.
+G2 originally used bundled static first-party presentation and proved launch, host-policy pause/visibility suspension, restore, restart, and unload. G3 now supplies package-aware launch, exact-lock persistence, resource switching, offline record reopen, and rollback while retaining the G2 authority hashes. A host pause stops local ticks; it is not compared to an unpaused run. In the separate renderer-only suspension test, the test-controlled tick source continues and state advances exactly as in the same recorded stream while no renderer is mounted.
 
 #### Falsification target
 
 This demo falsifies the architecture if deterministic progress depends on requestAnimationFrame, keyboard repeat, animation completion, or a renderer ticker; if wall kicks need hard-coded piece or demo branches in core; or if seeded generation cannot be serialized and resumed exactly.
 
-### 3. Micro-tactics
+### 3. Micro Tactics — G4 complete
 
-#### Mechanics
+#### Implemented mechanics
 
-- A bounded board uses a declared `hex` or `graph` topology, with terrain and explicit adjacency.
-- Units occupy logical cells/nodes and have data-defined movement, range, and effect properties.
-- Turn phases constrain command legality: select, move, act, and end turn.
-- Path and range queries account for terrain cost, blocking occupancy, and deterministic tie-breaking.
-- Effects resolve in an explicit authoritative order and emit events suitable for overlays and animation.
-- At least one equivalent square scenario is also provided solely for projection proof.
+- The primary board is a bounded radius-2 axial hex map. Generic core contracts also cover square and explicit graph topology with caps of 4,096 locations and 16,384 graph edges.
+- Terrain, occupancy, units, effects, turn/phase state, canonical paths, ranges, and rays are authoritative deterministic data and queries.
+- Select, move, strike, and end-turn legality is decided by the reviewed app-local rules implementation `meshwork.rules.micro-tactics.g4`, digest `sha256:0f60cf747f55534c91a35bdf7e499f83cd7eb59a7463b5de399643e50b1621ff`.
+- Equal-cost traversal, target ordering, effect resolution, neighbors, distances, paths, ranges, and rays use canonical tie-breaking rather than container order.
 
-#### Capability and layout
+#### Input, presentation, and lifecycle
 
-This probe stresses non-square topology, explicit adjacency, pathfinding tie-breaks, terrain and occupancy layers, phased commands, range queries, and ordered effects. Planned rules files follow `apps/platform-web/src/demos/micro-tactics/`; headless tests and fixtures follow `apps/platform-web/test/demos/micro-tactics/`; bounded map/resource fixtures follow `test/fixtures/packages/`.
+Pointer picking and keyboard focus/navigation normalize to semantic logical intents. Terrain, occupancy, effect, path, reachable-range, and target overlays are queried from the same immutable snapshot revision the renderer displays; previews cannot commit movement or choose a tie-break. Square orthographic and isometric adapters are presentation-only. Mid-session projection or resource remount creates no command, preserves the authoritative revision and bytes, and maintains one canvas. Candidate activation/resource failure preserves the prior exact session and presentation generation.
 
-#### Input and presentation
+The static first-party catalog has ten coordinates: the exact six G3 0.1.0 artifacts plus Micro game/rules 0.1.0 and Plain/Contrast resources 0.2.0. Micro requires strict resource theme v2; Disk Flipping and Falling Blocks retain strict v1. Semantic preflight validates the complete game/rules/resource meaning before atomic activation. Save/replay reopen, pins, quarantine, and repository repair recover exact archive/package/lock/approval identities without compatible-version substitution.
 
-Pointer selection and commands map through the projection into logical cells/nodes. Selection rings, reachable-area overlays, path previews, target overlays, camera pan/zoom, and orthographic/isometric drawing are non-authoritative. Preview queries must use the same immutable authoritative snapshot as the displayed board and cannot commit movement or choose a tie-break.
+#### Golden and verification evidence
 
-#### Deterministic fixtures
+Golden label `g4-micro-tactics-v1`:
 
-- **Hex-radius:** center, edge, and blocked hex cases with canonical neighbors, distance, range, and paths.
-- **Graph-route-tie:** two equal-cost graph paths with a declared stable tie-break.
-- **Terrain-occupancy:** weighted terrain, an occupied blocker, and an unreachable target.
-- **Phase-legality:** valid and invalid commands at every phase, including stale-unit and wrong-player commands.
-- **Effect-order:** multiple targets/effects with canonical target and event ordering.
-- **Projection-pair:** two independent sessions start from the same square-scenario snapshot, exact lock, approved rules implementation, seed, and recorded command/tick stream; one mounts orthographic and the other isometric presentation.
+- state hash `8a7f2ac08f4e11f2c1be8a9e15e68e82d313e6f0d23b71e0a01203ea8702378e`;
+- revision hash `6f4fc937d738079544885b8ceea2e2233e86f361a0ad458b2e6200c139dd7a70`;
+- transcript hash `04370d8024bebff5003bdbf935ae274a807d7099707025843bfce96e4013ca89`.
 
-#### Behavioral acceptance
+Completed verification:
 
-- Headless results match canonical paths, reachable sets, affected targets, phase changes, events, and hashes.
-- Hex and graph behavior comes from topology contracts rather than coordinate assumptions hidden in generic core code.
-- The two projection sessions have identical initial state, command/tick stream, query results, domain events, and every canonical state hash.
-- A separate mid-session projection remount submits no replay or gameplay commands and leaves the authoritative hash byte-identical immediately before and after remount.
-
-#### Renderer and package lifecycle checks
-
-Repeated projection switches must not recreate or mutate the authoritative session. The mid-session check records the pre-remount hash and command count, unmounts presentation, mounts the other projection, submits no replay or gameplay commands, and requires the same post-remount hash and command count. Orthographic and isometric renderers map a logical cell to screen and back within documented picking tolerance, including edges and overlaps resolved by presentation depth only. Overlay containers, camera handlers, textures, and interaction listeners are disposed on unload. Invalid map or resource activation is atomic and leaves the prior session/package active.
+- `bun run clean-check` passed boundary 22/51, digest 5/6, core 92/3689, and web 441/4055; the production build passed.
+- Full keyboard select → move → strike → end reached revision 4, `beta/select`. A resource swap preserved revision 4 and one canvas.
+- Save and replay were stored; strict replay reopened revision 4. Disk Flipping and Falling Blocks each relaunched with one canvas and no alerts.
+- A fresh offline reload had one canvas, no alerts, a controller, and accepted an offline save at revision 1. Console errors were empty.
+- Axe reported zero violations; one contrast node was manually reviewed. Screenshot review after fixes found no clipping, overlap, or contrast defect.
+- Exact toolchain evidence: Bun `1.3.14-canary.1+0d9b296af`, base Git `3822982ba1df059171e255deae498dbf4b151e22`, `bun.lock` SHA `e345af6780b15475563da2055ecf9acea979442e1bc6e92fd60bf983bafbeff1`, and the 209-file implementation-tree SHA `21a943ca7ed7a245e657a976a6039e6ecc6acef935c437a5760dec9550627b71` under the existing exclusion/hash process.
 
 #### Falsification target
 
-This demo falsifies the architecture if `hex` or `graph` must masquerade as square coordinates, if projection changes alter adjacency/path/state, if path results depend on container iteration, or if overlays must write authoritative selections or ordering into core.
+G4 would have failed if hex/graph masqueraded as square coordinates, projection altered adjacency/query/state, overlays used a different revision, paths depended on container iteration, or remount duplicated authority or canvas ownership. The completed evidence falsified none of these boundaries.
 
-### 4. Match-3
+### 4. Match-3 — G5 complete
 
 #### Mechanics
 
-- The player proposes an adjacent-cell swap on a square board.
-- The swap commits only under the declared rule; invalid swaps are rejected or deterministically reverted as one atomic resolution.
-- All matches are discovered from the resulting authoritative board before removal.
-- Matched cells clear, remaining pieces fall, seeded refill occurs, and cascades repeat until stable.
-- If no legal move remains, a seeded deterministic shuffle produces a playable board or a declared terminal/error outcome.
+- The fixed 8 by 8 square board uses six colors, 20 moves, and a target score of 1000.
+- An adjacent-cell swap commits only when it creates a match; rejected swaps leave revision, board, score, moves, and RNG unchanged.
+- All matches are discovered from the resulting authoritative board and their simultaneous union clears exactly once.
+- Score gained at each cascade depth is `10 * cleared * depth`; canonical gravity and seeded row-major refill repeat until stable.
+- Stabilization is bounded at 64 cascades. A dead board uses at most 64 seeded deterministic shuffle attempts.
+- A win is recognized before a loss when the target is reached on the last move.
 
 #### Capability and layout
 
-This probe stresses atomic commands, simultaneous set resolution, deterministic event sequences, repeated stabilization, seeded refill/shuffle, and separation of authoritative cascade order from visual choreography. Planned rules files follow `apps/platform-web/src/demos/match-three/`; headless tests and fixtures follow `apps/platform-web/test/demos/match-three/`; package fixtures follow `test/fixtures/packages/`.
+This completed probe stresses atomic commands, simultaneous set resolution, deterministic event sequences, repeated stabilization, seeded refill/shuffle, and separation of authoritative cascade order from visual choreography. Its exact rules contract is `@meshwork/rules-match-three/v1`, with `implementationId=meshwork.rules.match-three.g5` and `implementationDigest=sha256:96e47734a532953000078063254f1489800c2f83895ac7014c5911b4dcc1f30f`. Reviewed rules live at `apps/platform-web/src/rulesets/match-three/`; the lifecycle host is `apps/platform-web/src/features/play/match-three-game-host.ts`; input mapping is `apps/platform-web/src/input/match-three.ts`; presentation lives at `apps/platform-web/src/renderer/pixi/match-three-renderer.ts` and `apps/platform-web/src/renderer/pixi/match-three-presentation.ts`; tests live in `apps/platform-web/test/rulesets/match-three/` and the `apps/platform-web/test/match-three-*.test.ts` files. Catalog and package coverage lives in `apps/platform-web/test/platform/packages/` and the `apps/platform-web/test/package-*.test.ts` files.
 
 #### Input and presentation
 
-Pointer drag, click-click, touch, or keyboard selection normalize to the same swap command. Presentation may animate swap, rejection, clear, fall, refill, and cascade events. It may queue or accelerate those animations, but it cannot discover matches, choose refill order, submit hidden continuation commands, or delay authoritative cascade resolution until an animation callback. Platform input gating prevents conflicting user commands while an authoritative resolution is in progress, based on phase/state rather than animation state.
+Pointer drag, click-click, touch, and keyboard selection normalize to the same swap command. The complete domain-event stream covers committed swaps, cascades, clears, falls, refills, score changes, shuffles, stabilization, and game completion. Rejected swaps are atomic and do not emit a domain event. Presentation may run the animation in full, accelerate it, or skip it, but cannot discover matches, choose refill order, submit hidden continuation commands, or delay authoritative cascade resolution until an animation callback. Platform input gating prevents conflicting user commands based on authoritative phase/state rather than animation state.
 
 #### Deterministic fixtures
 
-- **Invalid-swap:** adjacent swap creates no match and leaves the canonical board/RNG unchanged under the chosen contract.
-- **Cross-match:** overlapping horizontal and vertical matches clear their union exactly once.
-- **Multi-cascade:** at least three seeded cascade stages with canonical clear sets, falls, refill values, and hashes.
-- **Ordering-adversary:** the same board stored/iterated in different construction orders produces identical results.
-- **Dead-board-shuffle:** fixed seed, expected shuffle attempts/result, and legal-move proof.
-- **Animation-schedules:** instant, sequential, parallel, skipped, and interrupted animations consume the same event stream.
+- **Invalid-swap:** an adjacent swap that creates no match stays at revision 0 with canonical board and RNG unchanged.
+- **Cross-match:** overlapping horizontal and vertical matches clear their simultaneous union exactly once.
+- **Multi-cascade seed 8:** canonical clear sets, falls, seeded row-major refill, event order, state/revision/transcript hashes, and final RNG state are fixed.
+- **Ordering-adversary:** equivalent boards with different construction orders produce identical results.
+- **Dead-board shuffle seed 2:** the fixed result, hashes, five attempts, 318 RNG draws, and legal-move proof are fixed.
+- **Animation schedules:** full, accelerated, skipped, interrupted, and headless consumers observe the same authoritative transition and event stream.
 
 #### Behavioral acceptance
 
@@ -242,11 +291,39 @@ Pointer drag, click-click, touch, or keyboard selection normalize to the same sw
 
 Pack switches during a stable state preserve the simulation hash. If switching is requested during animation, the platform may finish, cancel, or rebuild visuals, but must remount from the already authoritative state/event cursor. Unload removes gesture handlers, animation tasks, Pixi containers, texture references, and subscriptions. No pending visual callback may submit or reorder rule work after unload.
 
+#### Golden and verification evidence
+
+The seed-8 multi-cascade fixture records:
+
+- state hash `89738df8203f6b2c40b3ef0b1e9609e7e5f661acb6203cc420dffd0eda6d3008`;
+- revision hash `b6a01edc902dec3a3a67212bd9a37dc04cfe4ef3443758a5b0a3f56eb23c821a`;
+- transcript hash `0c3b510de5e0bf6eaba6ddc0beafcaf7b95ae202a67ad74393b4517404270daa`;
+- RNG value `502002592` after 11 draws.
+
+The seed-2 shuffle fixture records:
+
+- state hash `feb650b77844847de5f2c54c77c2827675defc334fba397610ae27f6bb95e4c2`;
+- revision hash `eedda6e3edcde40c03c68a93f19f25c6d26236816bd3bc8d540f997c825a5ee8`;
+- transcript hash `205b0c35de3f702826bc219fe3b1a62a6a8ed91632f8aaaf9c28da848440e983`;
+- five shuffle attempts and 318 RNG draws.
+
+Catalog and activation evidence preserves the prior ten coordinates and adds `@meshwork/game-match-three` and `@meshwork/rules-match-three` at `0.1.0` plus `@meshwork/resources-plain` and `@meshwork/resources-contrast` at `0.3.0`, for 14 coordinates total. Theme schema v3 adds the Match palette while v1 and v2 remain strict. The Match lock is `sha256:9f199c4cde06efdd63574c72233fd3b18088a5778eadf55f4cc2686e279e14c0`.
+
+Completed verification:
+
+- The final clean check passed boundary 22/51, digest 5/6, core 92/3689, and web 503/4794; the production build passed.
+- A rejected swap stayed at revision 0. The known keyboard swap reached revision 1, score 160, and 19 moves; Tab reached the canvas.
+- Animation skip and a resource-v3 switch preserved revision 1, score, moves, and one canvas. Save and replay each strictly reopened revision 1; query-only new-game, replay, invalid-record, and save navigation disposed and revalidated authority, and replay exposed a noninteractive read-only canvas.
+- Canonical-root offline reload retained a controller, one canvas, and no alerts. A save created during animation reopened at revision 1, score 160, and 19 moves.
+- Disk Flipping, Falling Blocks, and Micro Tactics each launched offline with one canvas and no alerts. Console output and page errors were empty.
+- Axe reported zero violations; the one incomplete shell Import contrast check was manually confirmed high-contrast. Final screenshot review found no defects.
+- Exact toolchain evidence: Bun `1.3.14-canary.1+0d9b296af`, `bun.lock` SHA `e345af6780b15475563da2055ecf9acea979442e1bc6e92fd60bf983bafbeff1`, and the 230-file implementation-tree SHA `dded7131e225fcde028316f73775f7b56a4d8e532377447add867bd279da0c80` under the existing exclusion/hash process.
+
 #### Falsification target
 
 This demo falsifies the architecture if cascade correctness depends on animation callbacks, array/object incidental ordering, or mutable renderer objects; if atomic swap resolution cannot be represented without Match-3-specific core code; or if the package lifecycle can replay a consumed event as a rule transition.
 
-### 5. Capsule/Virus — final convergence test
+### 5. Capsule/Virus — G6 complete convergence test
 
 #### Mechanics
 
@@ -259,11 +336,11 @@ This demo falsifies the architecture if cascade correctness depends on animation
 
 #### Capability and layout
 
-This last probe intentionally composes tick/RNG/transform/collision behavior from Falling Blocks with atomic match/cascade/stabilization behavior from Match-3. It additionally stresses linked-entity invariants, partial-link severing, and terminal conditions. Planned rules files follow `apps/platform-web/src/demos/capsule-virus/`; headless tests and fixtures follow `apps/platform-web/test/demos/capsule-virus/`; package fixtures follow `test/fixtures/packages/`.
+This completed fifth probe composes tick/RNG/transform/collision behavior from Falling Blocks with atomic match/cascade/stabilization behavior from Match-3. It additionally proves linked-entity invariants, partial-link severing, and terminal conditions without a new core primitive. Reviewed rules live at `apps/platform-web/src/rulesets/capsule-virus/`; the lifecycle host is `apps/platform-web/src/features/play/capsule-virus-game-host.ts`; input mapping is `apps/platform-web/src/input/capsule-virus.ts`; presentation lives at `apps/platform-web/src/renderer/pixi/capsule-virus-renderer.ts` and `capsule-virus-presentation.ts`; host/input/play/presentation/renderer tests are `apps/platform-web/test/capsule-virus-*.test.ts`; headless rules fixtures and tests are under `apps/platform-web/test/rulesets/capsule-virus/`; bundled package definitions and their tests are `apps/platform-web/src/platform/packages/bundled.ts` and `apps/platform-web/test/platform/packages/bundled.test.ts`.
 
 #### Input and presentation
 
-Keyboard/gamepad/touch controls normalize to move, rotate, soft-drop, and hard-drop commands. PixiJS visualizes links, lock, clears, severing, gravity, chains, and win/lose events. Presentation never decides which halves remain linked, which cells fall first, match ordering, gravity iteration, or when the next authoritative phase begins.
+Keyboard and gamepad controls plus labeled touch controls normalize to move, rotate, soft-drop, and hard-drop commands. PixiJS supplies non-color glyphs and an accessible board description while visualizing links, lock, clears, severing, gravity, chains, and win/loss events. Full, accelerated, skipped, and immediate convergence are presentation-only. Presentation never decides which halves remain linked, which cells fall first, match ordering, gravity iteration, or when the next authoritative phase begins.
 
 #### Deterministic fixtures
 
@@ -284,7 +361,27 @@ Keyboard/gamepad/touch controls normalize to move, rotate, soft-drop, and hard-d
 
 #### Renderer and package lifecycle checks
 
-All lifecycle regressions from Falling Blocks and Match-3 are repeated together: cadence variation, animation interruption, pack switching, suspend/restore, exact-lock reload, and unload during active visual work. Teardown must dispose both continuous input/tick presentation wiring and cascade animation wiring without altering the authoritative session.
+All lifecycle regressions from Falling Blocks and Match-3 passed together: installation and activation, cancellation-safe FIFO activation, aggregate grounded-lock/scheduler payload validation, atomic host takeover, cross-tab record ownership, complete activation rollback equality, post-commit abort compensation, recovery, exact save/replay reopen, cadence and convergence-mode variation, resource v4 switching, suspend/restore, exact-lock reload, one-canvas ownership, offline launch/save, and unload during active visual work. Teardown disposes continuous input/tick and cascade-animation wiring without altering the authoritative session.
+
+#### Golden, package, and verification evidence
+
+The exact approval contract is `@meshwork/rules-capsule-virus/v1`, with `implementationId=meshwork.rules.capsule-virus.g6` and `implementationDigest=sha256:ef03df639cf7bf3a1382e347126967c10c89e5800caa5924c6538c438607432b`. The exact Capsule lock is `sha256:3cdf663473296e8992335b91cedf7011dae5dcca0b270dd9ac6918087a552b03`. The deterministic reviewed corpus pins:
+
+- snapshot `2f30a3fd5c03bb61f9ed6e80a440355a68f12c4e2e6c7020967dc23928d978e7`;
+- transcript `fee1984d5dc9eb6efe7fed7841336094905dd1ed08787826d47b4653d27c707f`;
+- revision hash `667940e12949c463452c08de59632541f5356d498d4560dec5ab814ef9df715d`;
+- authoritative-facts hash `cae08629b9c40a64889db544dd92bf2c6e138025e1112ab05ee8ba6a3406a64b`.
+
+The additive static catalog now contains 18 coordinates. Its four G6 logical package digest/archive digest/byte identities are:
+
+| Coordinate                            | Logical package digest                                             | Exact archive digest                                               | Bytes |
+| ------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ | ----: |
+| `@meshwork/game-capsule-virus@0.1.0`  | `39e205c0ec21d8eea62677279a5b898bce30c37b1e83b2ca4d920842a59b04cc` | `8dadbe265443dd22a051ee02574a46bf499749af3e27cf02227ee384c940ee2f` |   759 |
+| `@meshwork/rules-capsule-virus@0.1.0` | `5c1ad853d79320a414ea981ae95553aa26a8ddf8fa9603b86fb91cd1717e8b29` | `131cdfe5e101de66fccfc62c506e7e1235b343e6692f14a11b9330acace843c4` |   766 |
+| `@meshwork/resources-plain@0.4.0`     | `271bbdefbad49dd406d005435465f538e72383289945ca72e823e6639ceb8ba9` | `9076e0cee2f66f5236a2cc566b502f41f85763325a3623b6e686a5074639128e` |  1187 |
+| `@meshwork/resources-contrast@0.4.0`  | `69df930f7112349397a8f848d14b42f3ef51398e2d10645f3d4345bcb8f29ab9` | `8dff2412c3d400e7cb599f7cdf1c23a4efdd23e417c21a6cf39eeed26717b740` |  1089 |
+
+G6 reused the established core semantics without adding or changing a primitive; the frozen 19-file core tree hashes to `cac2118112a6c30a18f94637828f7e5ed03d90f4610286159dd1787cce9ce204`. The clean check passed boundary 22/51, digest 6/7, core 92/3689, and web 617/5936; the production build passed. Browser proof exercised all five routes with one canvas and no errors, Capsule controls, Plain/Contrast switching, replay, save, and offline launch/save. Axe 4.12.1 reported zero WCAG A/AA violations, with one indeterminate overlap contrast check; responsive game grids rendered 5/3/2/1 columns.
 
 #### Falsification target
 
@@ -322,7 +419,7 @@ Only screen positions, draw order, camera transform, and presentation preference
 
 ### Two-resource-pack same-hash proof
 
-At G3, retrofit Disk Flipping and Falling Blocks so each runs under two original, generic resource packs such as `@meshwork/resource-plain` and `@meshwork/resource-contrast`. The packs may differ in PNG/WebP bytes, palette, animation metadata, sound references if later permitted, and localization text within the package policy. They must share no rule data. None of these checks is a G1 or G2 prerequisite.
+G3 retrofitted Disk Flipping and Falling Blocks with two original declarative resource packages. The packs differ only in bounded presentation data and share no rule data; the authority hashes remain the canonical G1-v2/G2 hashes because G3 does not change rules semantics.
 
 For each replay:
 
@@ -367,17 +464,30 @@ Shared code is earned by repeated semantics, not similar vocabulary.
 
 The labels in this document describe mechanics and validation roles. Public demos, package IDs, code symbols, assets, text, audio, and metadata use generic original names and original content. They do not use third-party trademarks as product names, copy proprietary boards or art, or present compatibility with a named commercial game. Parenthetical genre comparisons may appear only in internal planning when necessary to disambiguate mechanics; they are not package identity or shipped branding.
 
-Suggested generic IDs are illustrative and planned, not fixed API:
+The current G0–G7 generic content coordinates are fixed implementation identities, not registry-published npm packages:
 
 ```text
-@meshwork/demo-disk-flipping
-@meshwork/demo-falling-blocks
-@meshwork/demo-micro-tactics
-@meshwork/demo-match-three
-@meshwork/demo-capsule-virus
-@meshwork/resource-plain
-@meshwork/resource-contrast
+@meshwork/game-disk-flipping@0.1.0
+@meshwork/rules-disk-flipping@0.1.0
+@meshwork/game-falling-blocks@0.1.0
+@meshwork/rules-falling-blocks@0.1.0
+@meshwork/game-micro-tactics@0.1.0
+@meshwork/rules-micro-tactics@0.1.0
+@meshwork/game-match-three@0.1.0
+@meshwork/rules-match-three@0.1.0
+@meshwork/resources-plain@0.1.0
+@meshwork/resources-contrast@0.1.0
+@meshwork/resources-plain@0.2.0
+@meshwork/resources-contrast@0.2.0
+@meshwork/resources-plain@0.3.0
+@meshwork/resources-contrast@0.3.0
+@meshwork/game-capsule-virus@0.1.0
+@meshwork/rules-capsule-virus@0.1.0
+@meshwork/resources-plain@0.4.0
+@meshwork/resources-contrast@0.4.0
 ```
+
+These five app-local demos and 18 static catalog coordinates remain internal. G7 supports only format mechanics; it does not expose executable rules, a ruleset SDK, or a Pixi adapter.
 
 ## Evidence record per gate
 
@@ -397,6 +507,8 @@ A demo gate records:
 - expected and actual terminal outcome;
 - any falsified assumption and the architectural decision that follows.
 
+G7 records additionally include the bootstrap candidate tarball (24,984 bytes, `sha256:4f43721c7d839aae7e4632a80b02c6e67ad0050dfb196cc9867ae8131ebc658c`), candidate fixture (903 bytes, logical digest `sha256:ec3723e18897e73ca4ab623a4e725e9bcd163e4f56cc28ad2222eb58d0a17ea9`, archive digest `sha256:def9aed2c7efb5199f3814bbb01b2ed72a721290ad5f82f66b87f2e8c3a68d9f`), final six-file tarball (33,315 bytes, `sha256:9c1a000452fe609c8003ed5ccff81498f5b3d3457e4526f5e19fb07a9616185d`), and final fixture (658 bytes, the same logical digest, archive digest `sha256:8d852695c3c63ced131df504fbae1c2f6ab395d0a3aea8d770bb9c218bb23b4b`, payload digest `sha256:074b219621b6a9ff20f885b935d47a29b1907c926f24966b9c093f8c0edcee46`). The unchanged platform selected exact `@fixture/rules-only-game@0.2.0`, generated lock digest `sha256:4a53e2b90e17f1849778500ca288d6af69f7b0819a25f7a9f063059138c81d75`, accepted revision 0→1, and retained exact identity/one canvas offline while an uncached fetch failed. Counts were boundary 25/66, rules digest 6/7, package-format 74/251, core 92/3,689, and web 566/5,748.
+
 A green screenshot or playable loop is not gate evidence without the deterministic record.
 
 ## Final framework criterion
@@ -407,4 +519,4 @@ The decisive architecture criterion is repository-wide and explicit:
 
 > Shared framework, platform loading, package lifecycle, persistence, replay, topology, input, and renderer code contain no branch on a game ID (nor an equivalent branch on manifest ID, route, asset name, or package filename). All demo variation enters through validated contracts, reviewed rules/data, commands, topology, and declarative resources.
 
-An out-of-tree generic package must eventually confirm the authoring/loading seam before SDK or package-format stabilization, as sequenced in the [roadmap](./roadmap.md). Any game-ID branch fails the gate even if all demos appear playable.
+The completed G7 out-of-tree fixture confirms the authoring/loading seam and supports package-format 0.1.0 without justifying `ruleset-sdk`, `adapter-pixi`, or `test-kit`. Any game-ID branch still fails the gate even if all demos appear playable.

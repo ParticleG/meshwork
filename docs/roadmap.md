@@ -1,18 +1,18 @@
-# Meshwork Implementation Roadmap
+# Meshwork Completed Roadmap (G0–G7)
 
 ## Status and scope
 
-Meshwork is currently a fresh, single-application Quasar scaffold. The repository has not yet been migrated to the target workspace, and the deterministic core, PixiJS adapter, package loader, demos, server, registry, and multiplayer systems described below are planned rather than implemented.
+Meshwork has the closed G0–G7 baseline: the Bun workspace and browser-free deterministic `@meshwork/core`; five approval-bound app-local rulesets; deterministic square/hex/graph topology; internal PixiJS presentation; strict `.nmesh` packages and exact activation; offline library, recovery, saves, replays, and resource switching; and the supported runtime-neutral `@meshwork/package-format@0.1.0` root API plus Node CLI. G7 proved the seam candidate-first, migrated format mechanics without changing platform policy or behavior, and preserved every G0–G6 identity.
 
-This roadmap advances the scaffold through ten falsifiable gates, G0–G9. A gate is complete only when all of its exit criteria have objective evidence. Work may be prototyped early, but no later gate may be used to satisfy an earlier gate. In particular:
+This roadmap is the completed implementation record for G0–G7. Each gate closed only after all of its exit criteria had objective evidence. The record preserves the original objectives, ordered work, deliverables, tests, evidence, version policy, and completed-gate risk history. Optional, uncommitted remote work is isolated in [Future Roadmap](roadmap-future.md); it is not scheduled, accepted, required, or a prerequisite for offline releases. In particular:
 
 - G0–G3 form the shortest path to a complete offline product.
 - **G3 is the minimum complete offline Meshwork product.**
-- G4–G6 broaden and falsify the framework against different game mechanics.
-- G7 proves the external authoring seam with an explicitly experimental 0.x candidate tarball before any supported package extraction or API stabilization.
-- G8 and G9 are optional remote-capability gates and are not prerequisites for offline releases.
-- Elysia is introduced only after a named remote capability is accepted.
-- Third-party native rule modules remain forbidden throughout this roadmap: packages never supply JS, TS, Wasm, dynamic imports, package-owned Workers, or executable UI. Optional G8 may instead accept bounded declarative instruction programs executed only by the platform-owned restricted interpreter described in that gate.
+- G4–G6 broadened and falsified the framework against different game mechanics.
+- G7 proved the external authoring seam with an explicitly experimental 0.x candidate tarball before extracting the supported `@meshwork/package-format@0.1.0` seam.
+- There is no mandatory gate after G7. Optional G8/G9 capability plans live only in [Future Roadmap](roadmap-future.md).
+- Elysia is absent from the completed baseline and may be introduced only after a named remote capability is separately accepted.
+- Third-party native rule modules remain forbidden: packages never supply JS, TS, Wasm, dynamic imports, package-owned Workers, or executable UI. The only contemplated exception is a separately accepted, platform-owned restricted interpreter described in the [optional G8 plan](roadmap-future.md#g8--optional-registry-and-restricted-runtime).
 
 See [Architecture](architecture.md) for ownership and dependency rules, [Package System](package-system.md) for archive and trust contracts, [Platform](platform.md) for application and renderer composition, and [Demos](demos.md) for demo-specific acceptance scenarios.
 
@@ -28,7 +28,7 @@ Every gate uses the same evidence model:
 
 A gate failure sends work back to the gate that owns the violated contract. For example, a replay divergence found at G5 is a core determinism defect and blocks G5; it is not patched in animation code. Unless a gate explicitly changes a boundary, the invariants in [Architecture](architecture.md) continue to apply.
 
-## Dependency map
+## Completed dependency map
 
 ```mermaid
 graph LR
@@ -39,17 +39,15 @@ graph LR
   G4 --> G5[G5 Match-3]
   G5 --> G6[G6 Capsule/Virus]
   G6 --> G7[G7 Out-of-tree seam proof]
-  G7 --> G8[G8 Optional registry/restricted runtime]
-  G8 --> G9[G9 Optional cloud/multiplayer]
-  G7 -. optional direct path .-> G9
+  G7 -. optional, uncommitted .-> F[Future roadmap: G8/G9]
 ```
 
-G8 may be skipped indefinitely. If the accepted G9 capability does not require a package registry or restricted runtime, G9 may depend directly on G7 through the optional edge shown above, but it must independently satisfy every applicable G8 server security prerequisite for its endpoints. Offline builds must remain usable when G8 and G9 do not exist or are unavailable.
+The completed baseline ends at G7. [G8](roadmap-future.md#g8--optional-registry-and-restricted-runtime) and [G9](roadmap-future.md#g9--optional-cloud-and-authoritative-multiplayer) may be skipped indefinitely. Offline builds and the current public API remain usable when none of those capabilities exists or when every remote service is unavailable.
 
 ## G0 — Bun workspace and browser-free deterministic core
 
-**Status:** Planned<br>
-**Depends on:** Current Quasar scaffold only<br>
+**Status:** Complete<br>
+**Depends on:** Pre-migration Quasar scaffold<br>
 **Gate links:** [next: G1](#g1--disk-flipping-first-end-to-end-slice) · [Architecture](architecture.md) · [Platform](platform.md)
 
 ### Objective
@@ -103,17 +101,27 @@ Convert the scaffold into the smallest valid Bun workspace and establish a brows
 - The root checker enforces the target dependency direction rather than merely documenting it.
 - No result depends on a game package loader, PixiJS, resource pack, backend, or later demo.
 
+### Recorded evidence
+
+- **Workspace and web baseline:** root Bun workspace paths are exactly `apps/platform-web` and `packages/core`. The migrated Quasar routes `http://localhost:9000/#/` and `http://localhost:9000/#/second` semantically and visually matched the pre-migration scaffold.
+- **Core and boundaries:** `@meshwork/core` is browser-free. The boundary checker passed 12/12 tests; the core suite passed 26/26 tests with 155 assertions.
+- **Reproduction commands:** `bun run clean-check` passed; `bun run build` passed.
+- **Toolchain:** Bun reports `1.3.14`; the exact revision is `1.3.14-canary.1+0d9b296af`.
+- **Source identities:** base Git revision `3822982ba1df059171e255deae498dbf4b151e22`; final `bun.lock` SHA-256 `9503e3c2a3bc13fadec979ed236e70854e95a028d3f6ce4ee8f78e8bd0fb3ac2`.
+- **Implementation tree:** SHA-256 `3037464ae8963131075ced7a8858725551197fe7c3000568809003f90eb5a1b1`, computed over sorted length-prefixed relative paths and bytes while excluding `.git`, `.idea`, `node_modules`, `.quasar`, `dist`, `coverage`, and `docs`.
+- **Golden fixture corpus:** label `g0-core-v1`; snapshot SHA-256 `68d9d33f2216883b4c498075c59ddb1255e186fe5b8d7507e2a16663ed46f701`; revision SHA-256 `e3d158b1ffdec27c55af297971f3939d6f4cc36c950636f9899e4b96bb271104`; transcript SHA-256 `bddb2cdeffd7634d5a6d3ce839b5fae2822f43c67b36820b787b99fd1b35457a`.
+
 ### Explicit deferrals
 
 - Game/package archive installation and trust tiers are deferred to G3.
-- Supported extraction of `package-format`, `ruleset-sdk`, `adapter-pixi`, or `test-kit` is deferred through G6 and requires the G7 out-of-tree proof; this does not pre-create the narrowly scoped experimental candidate tarball that G7 itself needs for that proof.
+- At G0, supported extraction of `package-format`, `ruleset-sdk`, `adapter-pixi`, and `test-kit` was deferred through G6 pending the G7 out-of-tree proof; G7 later extracted only package-format 0.1.0.
 - Hex and graph conformance completion is deferred to G4.
-- Elysia, databases, object storage, registry, cloud, and multiplayer are deferred to optional G8/G9.
-- Third-party native rule modules and executable package UI are forbidden throughout this roadmap; the separately gated G8 restricted interpreter is the only planned path for untrusted rule instructions.
+- Elysia, databases, object storage, registry, cloud, and multiplayer are optional, uncommitted G8/G9 possibilities.
+- Third-party native rule modules and executable package UI are forbidden throughout this roadmap; a separately accepted G8 restricted interpreter is the only possible path for untrusted declarative rule instructions.
 
 ## G1 — Disk Flipping first end-to-end slice
 
-**Status:** Planned<br>
+**Status:** Complete<br>
 **Depends on:** [G0](#g0--bun-workspace-and-browser-free-deterministic-core)<br>
 **Gate links:** [previous: G0](#g0--bun-workspace-and-browser-free-deterministic-core) · [next: G2](#g2--falling-blocks-and-time-determinism) · [Demos](demos.md) · [Platform](platform.md)
 
@@ -159,16 +167,27 @@ Prove the first complete headless-to-PixiJS slice with a generic Disk Flipping d
 - The renderer consumes state/events and never decides captures, passes, or game end.
 - The route can unload cleanly without relying on G2 or the package system, and rules execution relies only on G0 contracts plus the G1 approval record.
 
+### Recorded evidence
+
+- **Current implementation:** reviewed browser-free rules at `apps/platform-web/src/rulesets/disk-flipping`, internal PixiJS 8.19 renderer at `apps/platform-web/src/renderer/pixi`, and route `/#/play/disk-flipping`.
+- **Exact approval:** `implementationId=meshwork.rules.disk-flipping.g1`; `implementationDigest=sha256:565ae803db22790d47c2219830f2bc699643046b8a48c18ef0c944e33998cd72`; command/state/event schema v1 IDs. Rules execute only through this immutable exact approval.
+- **Digest closure:** the verifier recursively discovers the binding closure rooted at `index.ts` and excludes only the generated digest constant.
+- **Automated gates:** `bun run clean-check` passed: boundary 22/22 (51 assertions), digest verifier 5/5 (6 assertions), core 26/26 (155 assertions), and web 35/35 (123 assertions). `bun run build` passed.
+- **Browser proof:** a full game used 60 actual canvas pointer moves and reached revision 60 with light winning 45–19. Restart/unload/remount retained exactly one/zero/one canvas; an unsupported route created no canvas; the final reload console had no errors.
+- **Toolchain and source identities:** Bun `1.3.14`, exact `1.3.14-canary.1+0d9b296af`; base Git `3822982ba1df059171e255deae498dbf4b151e22`; `bun.lock` SHA-256 `13682113ddd23efbe79e896659be807acb70bdb4b4ec35a65f00d0b144e5302d`.
+- **Implementation tree:** SHA-256 `c7885b3c434724e6cec5b2d78b082223628ece6c7614d2b07b020547aee97f29`, computed over 79 sorted length-prefixed relative paths and bytes while excluding `.git`, `.idea`, `node_modules`, `.quasar`, `dist`, `coverage`, and `docs`.
+- **Golden fixture corpus:** label `g1-disk-flipping-v1`; full-game snapshot SHA-256 `d70b5a65fbf1ac96f820831b63a68af4406956d5b9a0f75ac644766e99493f49`; revision SHA-256 `39d96dfd551c08afeb1d6930cb1415e74f400ad09aea68e6e4539ecb866931fc`; transcript SHA-256 `ec80bfeed56347aa2379bf9a52e0ab4c3bb642be0d81d0cada1e3c1be2855788`.
+
 ### Explicit deferrals
 
 - Keyboard/gamepad input and fixed-rate falling simulation are deferred to G2.
 - Installation, multiple resource packs, saves, and the offline library are deferred to G3.
-- Adapter extraction and public authoring APIs remain deferred until G7.
+- At G1, adapter extraction and public authoring APIs were deferred to G7; G7 later supported package-format 0.1.0 only.
 - Third-party branding and assets are excluded; only generic names and original assets are used.
 
 ## G2 — Falling Blocks and time determinism
 
-**Status:** Planned<br>
+**Status:** Complete<br>
 **Depends on:** [G1](#g1--disk-flipping-first-end-to-end-slice)<br>
 **Gate links:** [previous: G1](#g1--disk-flipping-first-end-to-end-slice) · [next: G3](#g3--minimum-complete-offline-platform) · [Demos](demos.md) · [Architecture](architecture.md)
 
@@ -210,16 +229,26 @@ Falsify the first slice's assumptions with a generic Falling Blocks demo that re
 - Fixed ticks and seeded randomness are reusable contracts, not game-ID conditions.
 - G2 uses statically imported first-party code and does not depend on package installation from G3.
 
+### Recorded evidence
+
+- **Implemented G2 contracts:** `CORE_SEMANTICS_VERSION=2`; a reusable future-only logical scheduler and platform tick driver; xorshift32 shuffle with deterministic seed-zero mapping and restored all-zero-state rejection; generic `grid.ts` multi-cell transforms and collision; strict approval-bound browser-free Falling Blocks rules; keyboard/gamepad semantic mapping; internal Pixi presentation; a lifecycle-safe host; and cross-cadence replay.
+- **Exact approval:** `implementationId=meshwork.rules.falling-blocks.g2`; `implementationDigest=sha256:209813aa81a76a43904eba81fd4615f16e637d257f9f2c5a2b491e16f24d10c6`.
+- **Automated evidence:** boundary 22/22 tests with 51 assertions; digest 5/5 tests with 6 assertions; core 72/72 tests with 438 assertions; web 101/101 tests with 511 assertions. Root `bun run clean-check` and the production build passed.
+- **Cross-cadence golden hashes:** decisions `aaf2d70a798dea497919de77025dd387bb0df6c3e0eba32ff04b1ec63d6d1ee3`; revision sequence `49adaf78f4a9a7d28f2bfd913a48735a5b034484237964416b926ec4f9e9ceb7`; events `1680629e950d66d507ec09675aa455d932b586b42846847294e46a3862cbeb15`; final snapshot `3f49e83af66699ff0052fc7dd50236c5cf17d4c260d90f90bd274b65ed482a29`; transcript `08bf2f2fe7a98ede2d08706740ed71e36946b48360e634d70053dde0ffee92ec`.
+- **G1-v2 regression hashes:** snapshot `1b9f7bf83968f099012a6503d7d663262dea1c1ae29a908979dd18d23d821579`; revision `190bad3e376ff2c93ccdc68a316dbb43d4a452921bb4816a792e4172337df333`; transcript `b88353ed361b543d039a53ca803c8fa6863e40f5ec40140fe77116641c106d6a`.
+- **Recorded source identities:** lock SHA `13682113ddd23efbe79e896659be807acb70bdb4b4ec35a65f00d0b144e5302d`; implementation tree 106 files with SHA `c409095c71e8a3bec8c735511bf96cf6d4ac6248e43b360bee77642c4490ff3f` under the existing exclusion/hash process.
+- **Browser proof:** a nonblank game reached terminal state at tick 131; button hard drop scored 36; keyboard move/rotate/hard-drop scored 34 at tick 2; pause held tick 79 for 1.2 seconds and resume reached tick 80. Canvas counts for Disk Flipping, unsupported, and Falling Blocks routes were respectively 1, 0, and 1; the console had no errors. G2-specific axe findings were cleared; two pre-existing shell violations remain.
+
 ### Explicit deferrals
 
 - General package discovery, archive validation, atomic activation, skins, saves, and library UX are deferred to G3.
 - Hex/graph topology and projection comparison are deferred to G4.
-- Public SDK and renderer packages remain deferred until G7.
-- Network tick synchronization and authoritative multiplayer are deferred to G9.
+- At G2, public SDK and renderer packages were deferred to G7; the G7 evidence did not justify either extraction.
+- Network tick synchronization and authoritative multiplayer are optional, uncommitted G9 possibilities.
 
 ## G3 — Minimum complete offline platform
 
-**Status:** Planned; **minimum complete offline product gate**<br>
+**Status:** Complete; **minimum complete offline product gate**<br>
 **Depends on:** [G2](#g2--falling-blocks-and-time-determinism)<br>
 **Gate links:** [previous: G2](#g2--falling-blocks-and-time-determinism) · [next: G4](#g4--micro-tactics-topology-and-projection-conformance) · [Package System](package-system.md) · [Platform](platform.md) · [Demos](demos.md)
 
@@ -229,7 +258,7 @@ Deliver the smallest complete local-first Meshwork product: an offline Quasar ap
 
 ### Ordered work
 
-1. Finalize the internal `.nmesh` manifest, archive, exact lock graph, compatibility fields, and two distinct identities described in [Package System](package-system.md): `archiveDigest` hashes the exact transported archive bytes, while `packageDigest` hashes the canonical logical package contents and metadata. Do not extract these contracts into public packages.
+1. At G3, finalize the then-internal `.nmesh` manifest, archive, exact lock graph, compatibility fields, and two distinct identities described in [Package System](package-system.md): `archiveDigest` hashes the exact transported archive bytes, while `packageDigest` hashes the canonical logical package contents and metadata. The G3 gate deliberately kept those contracts internal; G7 later extracted only the proven runtime-neutral format mechanics as `@meshwork/package-format@0.1.0`, while locks, approvals, installation, and policy remained app-owned.
 2. Implement bounded archive intake with one root `manifest.json`, normalized paths, duplicate/case-collision rejection, per-file SHA-256 verification, independent `archiveDigest` and `packageDigest` calculation, file/count/size/dimension quotas, and nested-archive rejection.
 3. Permit only validated JSON plus bounded PNG/WebP resources. Reject JS, TS, Wasm, module URLs, npm/Bun dependencies, lifecycle hooks, HTML, SVG, CSS, shaders, fonts, video, external asset URLs, and executable UI.
 4. Implement stage-verify-resolve-activate as an atomic pipeline. Preserve the previously active version and lock graph on any failure.
@@ -244,7 +273,7 @@ Deliver the smallest complete local-first Meshwork product: an offline Quasar ap
 
 ### Deliverables
 
-- Internal `.nmesh` package loader, distinct archive/logical identities, and exact lock graph.
+- G3-at-the-time internal `.nmesh` package loader, distinct archive/logical identities, and exact lock graph; G7 later promoted only runtime-neutral format mechanics to the supported package-format seam.
 - Offline package library and trust/error UX.
 - Disk Flipping and Falling Blocks game packages backed by approval-bound reviewed first-party rulesets with exact implementation identities.
 - At least two original resource packs applicable without simulation changes.
@@ -274,18 +303,30 @@ Deliver the smallest complete local-first Meshwork product: an offline Quasar ap
 - No Elysia server, registry, cloud service, multiplayer component, later gate, or retained core binary is required.
 - No user-supplied or third-party executable content is accepted.
 
+### Recorded evidence
+
+- **Implemented G3 contracts at that gate:** then-internal strict `.nmesh` ZIP validation with distinct `archiveDigest` and `packageDigest`; exact lock graph and approval tuple; declarative JSON plus bounded PNG/WebP only; six bundled packages (two games, two rules, two resources); atomic stage/verify/resolve/activate rollback; IndexedDB/memory exact identities and pin-protected deletion; hostile save/replay revalidation and deterministic replay under `coreSemanticsVersion=2`; offline library/import/detail/recovery UX; and a fixed platform-owned service worker with a versioned build-generated bounded precache. G7 later extracted only the runtime-neutral format validation, packing, digest, strict-JSON, and quota mechanics to the supported `@meshwork/package-format@0.1.0` root API/CLI; app-owned policy and historical identities remained unchanged.
+- **Security boundary:** package content cannot expand script, worker, frame, or network authority. Production CSP permits Trusted Types policies only through `trusted-types vue meshwork-offline-worker`, with `require-trusted-types-for 'script'`, `worker-src 'self'`, and `connect-src 'self'`; `meshwork-offline-worker` can create only `/sw.js`.
+- **Automated evidence:** `bun run check` passed: boundary 22 tests/51 expectations, digest verifier 5/6, core 73/3535, and web 336/2112. Fixtures cover quota, archive corruption/truncation/traversal/collisions/size/decompression/image/type limits, missing/incompatible/unapproved dependencies, abort/stale/interrupted confirmation, invalid upgrade rollback, pins, hostile records, and repository repair. `bun run build` passed.
+- **Offline and record browser proof:** a clean install populated versioned CacheStorage with every generated asset including boot chunks. After explicit HTTP-cache clearing, offline reload succeeded. A stored Disk replay strictly reopened to its deterministic result; a Disk save resumed and accepted the next legal command; resource swapping preserved authority. Falling Blocks launched, hard-drop reached paused score 2/tick 21, and its save and replay persisted. A corrupt archive was rejected while activation survived, and uninstall review showed exact save/replay pins.
+- **Production-header proof:** the exact restrictive response CSP included `worker-src 'self'`, `connect-src 'self'`, `require-trusted-types-for 'script'`, and `trusted-types vue meshwork-offline-worker`; `/sw.js` was no-cache. Direct `innerHTML` and creation of a `default` Trusted Types policy were blocked. Browser console/errors were empty.
+- **Accessibility proof:** axe reported zero WCAG A/AA violations on library, records, and play. Remaining contrast nodes were manually reviewed: active badge ratio 6.56, installed badge ratio 4.61, and shell header visually high contrast.
+- **Toolchain and source identities:** Bun `1.3.14-canary.1+0d9b296af`; base Git `3822982ba1df059171e255deae498dbf4b151e22`; `bun.lock` SHA-256 `e345af6780b15475563da2055ecf9acea979442e1bc6e92fd60bf983bafbeff1`.
+- **Implementation tree:** 188 files, SHA-256 `11404cf0a31ab0995a38340a62c6506d2ea5def36f4ba5f6dd38098a33c105e2`, computed with the documented sorted length-prefixed path/bytes exclusion and hash process.
+- **Authority hashes:** G3 does not change deterministic rules semantics; the recorded G1-v2 and G2 canonical hashes remain the authority hashes.
+
 ### Explicit deferrals
 
 - Hex/graph topology and orthographic/isometric equivalence are deferred to G4.
-- Match/cascade and cross-game composition pressure are deferred to G5/G6.
-- Supported public package seam extraction is forbidden until the G7 out-of-tree proof; only G7's explicitly experimental bootstrap candidate is exempt, with no stability promise.
-- Registry and restricted interpreted runtime are optional G8 work.
-- Elysia, accounts, cloud saves, replay sharing, and multiplayer are optional G8/G9 work triggered only by accepted remote capability.
+- Match/cascade and cross-game composition pressure were subsequently completed at G5 and G6.
+- G3 forbade supported package-seam extraction before the G7 out-of-tree proof; G7 later completed that proof and extracted only package-format 0.1.0.
+- Registry and a restricted interpreted runtime are optional, uncommitted G8 possibilities.
+- Elysia, accounts, cloud saves, replay sharing, and multiplayer are optional, uncommitted G8/G9 possibilities that require an accepted remote capability.
 - Third-party native rule modules, arbitrary package-supplied Worker JavaScript, and executable package UI are forbidden throughout this roadmap. G8 may introduce only bounded declarative instructions for the platform-owned interpreter.
 
 ## G4 — Micro-tactics, topology, and projection conformance
 
-**Status:** Planned<br>
+**Status:** Complete<br>
 **Depends on:** [G3](#g3--minimum-complete-offline-platform)<br>
 **Gate links:** [previous: G3](#g3--minimum-complete-offline-platform) · [next: G5](#g5--match-3-and-event-driven-animation) · [Architecture](architecture.md) · [Demos](demos.md)
 
@@ -328,16 +369,27 @@ Prove that topology is a logical concern and projection is a presentation concer
 - Micro-tactics introduces no game-ID branch into framework code.
 - The gate relies only on G0–G3 capabilities.
 
+### Recorded evidence
+
+- **Implemented G4 contracts:** square, hex, and graph are deterministic logical topologies with 4,096-location and 16,384-edge caps and deterministic paths, ranges, and rays. The approved app-local Micro-tactics rules are `implementationId=meshwork.rules.micro-tactics.g4` and `implementationDigest=sha256:0f60cf747f55534c91a35bdf7e499f83cd7eb59a7463b5de399643e50b1621ff`; no package code or public SDK was added.
+- **Demo and presentation:** the primary demo is an axial radius-2 hex scenario. Terrain, occupancy, effect, path, and range overlays derive from one snapshot revision; pointer and keyboard adapters emit semantic intents. Square orthographic/isometric adapters are presentation-only, and projection remounts are byte-neutral.
+- **Catalog and activation:** the static first-party registry contains ten coordinates: the exact G3 `0.1.0` artifacts `@meshwork/game-disk-flipping`, `@meshwork/rules-disk-flipping`, `@meshwork/game-falling-blocks`, `@meshwork/rules-falling-blocks`, `@meshwork/resources-plain`, and `@meshwork/resources-contrast`; Micro game/rules `@meshwork/game-micro-tactics` and `@meshwork/rules-micro-tactics` at `0.1.0`; and Plain/Contrast resources at `0.2.0`. Micro strictly requires resource theme schema v2 while older games retain v1. Semantic activation preflight is atomic; save, replay, pins, and quarantine recovery preserve exact identities.
+- **Automated evidence:** `bun run clean-check` passed: boundary 22 tests/51 expectations, digest verifier 5/6, core 92/3689, and web 441/4055. The production build passed.
+- **Golden evidence:** label `g4-micro-tactics-v1`; state hash `8a7f2ac08f4e11f2c1be8a9e15e68e82d313e6f0d23b71e0a01203ea8702378e`; revision hash `6f4fc937d738079544885b8ceea2e2233e86f361a0ad458b2e6200c139dd7a70`; transcript hash `04370d8024bebff5003bdbf935ae274a807d7099707025843bfce96e4013ca89`.
+- **Browser proof:** the full keyboard select → move → strike → end flow reached revision 4, phase `beta`, mode `select`. A resource swap preserved revision 4 and one canvas. Save and replay were stored, and strict replay reopened revision 4. Disk Flipping and Falling Blocks each relaunched with one canvas and no alerts. A fresh offline reload had one canvas, no alerts, a controller, and an offline save at revision 1. Console errors were empty.
+- **Accessibility and visual proof:** axe reported zero violations, with one contrast node manually reviewed. Screenshot review after fixes found no clipping, overlap, or contrast defect.
+- **Toolchain and source identities:** Bun `1.3.14-canary.1+0d9b296af`; base Git `3822982ba1df059171e255deae498dbf4b151e22`; `bun.lock` SHA-256 `e345af6780b15475563da2055ecf9acea979442e1bc6e92fd60bf983bafbeff1`; implementation tree 209 files, SHA-256 `21a943ca7ed7a245e657a976a6039e6ecc6acef935c437a5760dec9550627b71`, computed with the existing exclusion and hash process.
+
 ### Explicit deferrals
 
 - Match resolution/cascades are deferred to G5.
-- Falling-plus-matching convergence is deferred to G6.
-- Package/API extraction remains deferred to G7.
-- Online pathfinding, remote opponents, and synchronization remain deferred to G9.
+- Falling-plus-matching convergence was subsequently completed at G6.
+- G4 deferred package/API extraction to G7; G7 later supported package-format 0.1.0 while leaving the SDK and Pixi adapter internal.
+- Online pathfinding, remote opponents, and synchronization are optional, uncommitted G9 possibilities.
 
 ## G5 — Match-3 and event-driven animation
 
-**Status:** Planned<br>
+**Status:** Complete<br>
 **Depends on:** [G4](#g4--micro-tactics-topology-and-projection-conformance)<br>
 **Gate links:** [previous: G4](#g4--micro-tactics-topology-and-projection-conformance) · [next: G6](#g6--capsulevirus-convergence-gate) · [Demos](demos.md) · [Architecture](architecture.md)
 
@@ -377,69 +429,87 @@ Prove atomic swap/match/cascade semantics and show that animations consume order
 - No game-ID condition is added to core or the loader.
 - The demo is usable through the complete offline G3 product.
 
+### Recorded evidence
+
+- **Implemented G5 rules contract:** the exact contract is `@meshwork/rules-match-three/v1`, with `implementationId=meshwork.rules.match-three.g5` and `implementationDigest=sha256:96e47734a532953000078063254f1489800c2f83895ac7014c5911b4dcc1f30f`. The fixed game is an 8 by 8 board with six colors, 20 moves, and a target score of 1000; scoring is `10 * cleared * depth`. Resolution uses the canonical simultaneous union, gravity, and seeded row-major refill, with at most 64 cascades and 64 shuffle attempts. A win is recognized before a loss on the last move.
+- **Events and presentation:** the complete domain-event stream covers committed swaps, cascades, clears, falls, refills, score changes, shuffles, stabilization, and game completion. Rejected swaps are atomic and do not emit a domain event. Full, accelerated, and skipped animation modes are presentation-only and cannot alter authoritative state, events, RNG, score, moves, or revision.
+- **Catalog and activation:** the static first-party registry contains 14 coordinates, preserving the prior ten and adding `@meshwork/game-match-three` and `@meshwork/rules-match-three` at `0.1.0` plus `@meshwork/resources-plain` and `@meshwork/resources-contrast` at `0.3.0`. Theme schema v3 adds the Match palette while v1 and v2 remain strict. The Match lock is `sha256:9f199c4cde06efdd63574c72233fd3b18088a5778eadf55f4cc2686e279e14c0`.
+- **Golden evidence:** the seed-8 multi-cascade fixture has state hash `89738df8203f6b2c40b3ef0b1e9609e7e5f661acb6203cc420dffd0eda6d3008`, revision hash `b6a01edc902dec3a3a67212bd9a37dc04cfe4ef3443758a5b0a3f56eb23c821a`, transcript hash `0c3b510de5e0bf6eaba6ddc0beafcaf7b95ae202a67ad74393b4517404270daa`, and RNG state value `502002592` after 11 draws. The seed-2 shuffle fixture has state hash `feb650b77844847de5f2c54c77c2827675defc334fba397610ae27f6bb95e4c2`, revision hash `eedda6e3edcde40c03c68a93f19f25c6d26236816bd3bc8d540f997c825a5ee8`, transcript hash `205b0c35de3f702826bc219fe3b1a62a6a8ed91632f8aaaf9c28da848440e983`, and completes in 5 shuffle attempts and 318 RNG draws.
+- **Automated evidence:** the final clean check passed: boundary 22 tests/51 expectations, digest verifier 5/6, core 92/3689, and web 503/4794. The production build passed.
+- **Browser proof:** a rejected swap stayed at revision 0; the known keyboard swap reached revision 1, score 160, and 19 moves, and Tab reached the canvas. Animation skip and a resource-v3 switch preserved revision 1, score, moves, and one canvas. Save and replay each strictly reopened revision 1. Query-only navigation from new game to replay, replay to new game, invalid record to save, and between exact record identities disposed and revalidated authority; replay changed the canvas to a noninteractive read-only image. Canonical-root offline reload retained a controller, one canvas, and no alerts. A save created during animation reopened at revision 1, score 160, and 19 moves. Disk Flipping, Falling Blocks, and Micro Tactics each launched offline with one canvas and no alerts. Console output and page errors were empty.
+- **Accessibility, visual, toolchain, and source identities:** axe reported zero violations; the one incomplete shell Import contrast check was manually confirmed high-contrast. Final screenshot review found no defects. Bun `1.3.14-canary.1+0d9b296af`; `bun.lock` SHA-256 `e345af6780b15475563da2055ecf9acea979442e1bc6e92fd60bf983bafbeff1`; implementation tree 230 files, SHA-256 `dded7131e225fcde028316f73775f7b56a4d8e532377447add867bd279da0c80`, computed with the existing exclusion and hash process.
+
 ### Explicit deferrals
 
-- Linked falling halves and falling/matching composition are deferred to G6.
-- Supported API extraction remains deferred until the G7 external proof; the G7 bootstrap candidate is experimental distribution rather than a supported extraction.
-- Remote leaderboards, sharing, and accounts are deferred to a named G8/G9 capability.
+- Linked falling halves and falling/matching composition were completed and audited at G6 without changing the frozen core primitive inventory.
+- G5 deferred supported API extraction pending the G7 external proof; the G7 bootstrap candidate remained experimental, and only the later package-format 0.1.0 result became supported.
+- Remote leaderboards, sharing, and accounts are optional, uncommitted G8/G9 possibilities.
 
 ## G6 — Capsule/Virus convergence gate
 
-**Status:** Planned<br>
+**Status:** Complete<br>
 **Depends on:** [G5](#g5--match-3-and-event-driven-animation)<br>
 **Gate links:** [previous: G5](#g5--match-3-and-event-driven-animation) · [next: G7](#g7--out-of-tree-authoring-and-loading-seam-proof) · [Demos](demos.md) · [Architecture](architecture.md)
 
 ### Objective
 
-Falsify or confirm framework convergence by composing previously proven falling and matching behavior in a generic Capsule/Virus demo, preferably without adding a new core primitive.
+Confirmed framework convergence by composing previously proven falling and matching behavior in the generic Capsule/Virus demo without adding a new core primitive.
 
 ### Ordered work
 
-1. Freeze the pre-G6 core primitive inventory and define what evidence would justify changing it.
-2. Specify linked halves, orientation/rotation, collision, lock, color matching, virus removal, disconnected-half gravity, chain ordering, seeded piece sequence, and win/lose states.
-3. Implement the ruleset by composing validated commands, logical ticks, topology, multi-cell transforms, seeded RNG, atomic transitions, and ordered events already established in G0–G5.
-4. If a new primitive appears necessary, first express the requirement as a game-neutral failing conformance fixture and test it against at least two prior demos. Reject changes that encode Capsule/Virus identity or terminology.
-5. Build minimal Pixi presentation and event-driven animations.
-6. Install, skin, save, replay, unload, and recover the demo through the G3 platform.
-7. Run the complete cross-demo matrix and record any core/API changes required by each demo.
+1. Froze the pre-G6 core primitive inventory and recorded the 19-file tree hash before evaluating convergence.
+2. Specified linked halves, orientation/rotation, collision, tick gravity and lock delay, simultaneous color-run union clearing, reciprocal severing, deterministic gravity waves, a seeded nine-pair bag, synchronous caps, and win/loss precedence.
+3. Implemented the ruleset by composing the validated commands, logical ticks, topology, transforms, seeded RNG, atomic transitions, and ordered events established in G0–G5.
+4. Confirmed that no new primitive was necessary and that no Capsule/Virus identity or terminology entered core.
+5. Completed Pixi presentation with event-driven full, accelerated, skipped, and immediate convergence modes.
+6. Installed, skinned, saved, replayed, unloaded, recovered, and relaunched the demo offline through the existing G3 platform path.
+7. Ran the complete five-demo matrix and recorded the unchanged-core convergence result.
 
 ### Deliverables
 
-- Complete headless and PixiJS Capsule/Virus demo.
-- Convergence report listing reused primitives and any justified general primitive.
-- Linked-half, gravity, chain, win/lose, replay, and hash fixtures.
-- Full five-demo conformance matrix.
+- Complete headless and PixiJS Capsule/Virus demo at `/#/play/capsule-virus`.
+- Convergence evidence identifying the reused primitives and the unchanged frozen core tree.
+- Linked-half, gravity, chain, win/loss, replay, and independently pinned hash fixtures.
+- Passing five-demo conformance, package-lifecycle, presentation, accessibility, and browser matrix.
 
 ### Tests and proof
 
-- Fixtures cover rotation/collision, linked and split halves, unsupported-half gravity, simultaneous matches, chain ordering, virus count, seeded sequence, blocked spawn, win, and loss.
-- Headless, animated, and animation-skipped runs yield identical events, RNG state, and final hash.
-- At least one resource-pack swap leaves the simulation hash unchanged.
-- Every new core primitive, if any, passes a game-neutral fixture and is exercised by at least one earlier demo without a game-ID branch.
-- All five demos install, load, save, replay, unload, and recover invalid-package rollback through one platform path.
+- Fixtures cover rotation/collision, linked and split halves, unsupported-half gravity, simultaneous color-run unions, reciprocal severing, deterministic gravity waves, chain ordering, virus count, the seeded nine-pair bag, synchronous bounds, blocked spawn, win, and loss.
+- Headless and full/accelerated/skipped/immediate presentation convergence preserve the same authoritative state, events, RNG, and hashes.
+- Plain v4 and Contrast v4 resource swaps leave authority unchanged.
+- The frozen 19-file core tree is unchanged and no new core primitive or game-ID branch was added.
+- All five demos traverse the same install, activation, launch, save/replay, unload, recovery, one-canvas, and offline platform lifecycle.
 
 ### Exit criteria
 
-- Capsule/Virus is complete without a game-specific core primitive, or every new primitive has passed the stated falsification rule.
-- The five-demo matrix contains no core/loader branch on game ID.
-- Core public APIs remain 0.x and are not yet declared stable.
-- G6 requires no external SDK, registry, or server.
+- Capsule/Virus completed without a game-specific core primitive; the frozen core tree is unchanged.
+- The five-demo matrix contains no core or loader branch on game ID.
+- Core public APIs remain 0.x and are not declared stable.
+- G6 required no external SDK, registry, or server.
+
+### Recorded evidence
+
+- **Rules identity and deterministic semantics:** the approval contract is `@meshwork/rules-capsule-virus/v1`, `implementationId=meshwork.rules.capsule-virus.g6`, and `implementationDigest=sha256:ef03df639cf7bf3a1382e347126967c10c89e5800caa5924c6538c438607432b`. Rules cover reciprocal linked halves, the seeded nine-pair bag, tick gravity and lock delay, rotation/collision, simultaneous color-run union clearing, reciprocal severing, deterministic gravity waves, synchronous caps, win/loss, and aggregate grounded-lock/scheduler payload validation.
+- **Convergence proof:** G6 reused existing core semantics without adding or changing a primitive. The frozen core tree contains 19 files and hashes to `cac2118112a6c30a18f94637828f7e5ed03d90f4610286159dd1787cce9ce204`.
+- **Golden evidence:** snapshot `2f30a3fd5c03bb61f9ed6e80a440355a68f12c4e2e6c7020967dc23928d978e7`; transcript `fee1984d5dc9eb6efe7fed7841336094905dd1ed08787826d47b4653d27c707f`; revision hash `667940e12949c463452c08de59632541f5356d498d4560dec5ab814ef9df715d`; authoritative-facts hash `cae08629b9c40a64889db544dd92bf2c6e138025e1112ab05ee8ba6a3406a64b`.
+- **Catalog and activation:** the additive catalog has 18 coordinates. The exact Capsule lock is `sha256:3cdf663473296e8992335b91cedf7011dae5dcca0b270dd9ac6918087a552b03`. Logical package digest/archive digest/bytes are: game `39e205c0ec21d8eea62677279a5b898bce30c37b1e83b2ca4d920842a59b04cc` / `8dadbe265443dd22a051ee02574a46bf499749af3e27cf02227ee384c940ee2f` / 759; rules `5c1ad853d79320a414ea981ae95553aa26a8ddf8fa9603b86fb91cd1717e8b29` / `131cdfe5e101de66fccfc62c506e7e1235b343e6692f14a11b9330acace843c4` / 766; Plain v4 `271bbdefbad49dd406d005435465f538e72383289945ca72e823e6639ceb8ba9` / `9076e0cee2f66f5236a2cc566b502f41f85763325a3623b6e686a5074639128e` / 1187; Contrast v4 `69df930f7112349397a8f848d14b42f3ef51398e2d10645f3d4345bcb8f29ab9` / `8dff2412c3d400e7cb599f7cdf1c23a4efdd23e417c21a6cf39eeed26717b740` / 1089.
+- **Lifecycle, presentation, and browser proof:** the complete install/activation, exact save/replay reopen, cancellation-safe FIFO activation, atomic host takeover, cross-tab record ownership, complete activation rollback equality, post-commit abort compensation, recovery, one-canvas ownership, and offline launch/save lifecycle passed. Pixi presentation provides keyboard, gamepad, and labeled controls; non-color glyphs; an accessible board description; all four convergence modes; and resource v4 switching without authority changes. All five routes held one canvas with no errors. Capsule controls, Plain/Contrast switching, replay, save, and offline launch/save were exercised. Axe 4.12.1 reported zero WCAG A/AA violations, with one indeterminate overlap contrast check; the responsive game grid rendered 5/3/2/1 columns.
+- **Automated evidence:** the clean check passed boundary 22/51, digest 6/7, core 92/3689, and web 617/5936; the production build passed.
 
 ### Explicit deferrals
 
-- External authoring ergonomics and seam extraction are deferred to G7.
-- API stabilization is deferred until G7 passes.
-- Registry/restricted runtime and all cloud/multiplayer capabilities remain optional G8/G9 work.
+- G6 deliberately left external authoring and API decisions to G7; G7 subsequently closed both with evidence.
+- Registry/restricted runtime and all cloud/multiplayer capabilities remain optional and uncommitted G8/G9 possibilities.
 
 ## G7 — Out-of-tree authoring and loading seam proof
 
-**Status:** Planned<br>
+**Status:** Complete<br>
 **Depends on:** [G6](#g6--capsulevirus-convergence-gate)<br>
-**Gate links:** [previous: G6](#g6--capsulevirus-convergence-gate) · [next: G8](#g8--optional-registry-and-restricted-runtime) · [Package System](package-system.md) · [Demos](demos.md)
+**Gate links:** [previous: G6](#g6--capsulevirus-convergence-gate) · [optional future: G8](roadmap-future.md#g8--optional-registry-and-restricted-runtime) · [Package System](package-system.md) · [Demos](demos.md)
 
 ### Objective
 
-Prove that a package can be authored, validated, packed, installed, and run outside the Meshwork repository by first distributing only an explicitly experimental 0.x package-format/authoring CLI candidate tarball, then using the evidence to decide extraction and stabilization. Candidate distribution is not a stability promise.
+Prove that a package can be authored, validated, packed, installed, and run outside the Meshwork repository by first distributing only an explicitly experimental 0.x package-format/authoring CLI candidate tarball, then using the evidence to decide extraction and stabilization. Candidate distribution was not a stability promise.
 
 ### Ordered work
 
@@ -480,128 +550,22 @@ Prove that a package can be authored, validated, packed, installed, and run outs
 - Every extracted public package uses the `@meshwork/*` namespace, explicit exports, and a 0.x version.
 - The platform remains the owner of discovery, installation, trust, cache, saves/replays, routes, Quasar state, error UX, and renderer composition.
 
-### Explicit deferrals
+### Implementation and evidence record
 
-- A 1.0 API promise is deferred until the stability policy below is satisfied; the bootstrap candidate and every extracted public API remain 0.x.
-- Registry publishing/distribution and a restricted interpreted runtime are optional G8 work.
-- Elysia remains deferred until a named remote capability is accepted.
-- Third-party native rule modules, including JS/TS/Wasm, npm/Bun-installed rules, and executable package UI, remain forbidden and are not unlocked by candidate publication or SDK extraction. This does not pre-authorize G8 instruction packages, which require their own capability and security gate.
-
-## G8 — Optional registry and restricted runtime
-
-**Status:** Optional and uncommitted<br>
-**Depends on:** [G7](#g7--out-of-tree-authoring-and-loading-seam-proof) plus an accepted remote capability<br>
-**Gate links:** [previous: G7](#g7--out-of-tree-authoring-and-loading-seam-proof) · [next: G9](#g9--optional-cloud-and-authoritative-multiplayer) · [Package System](package-system.md) · [Platform](platform.md)
-
-### Objective
-
-Add only an explicitly accepted remote capability—most likely package registry/publishing—and, independently if justified, a platform-owned restricted deterministic instruction runtime. Preserve a fully functional offline product.
-
-### Ordered work
-
-1. Write and accept a capability brief naming the remote user outcome, threat model, data owner, retention, abuse controls, availability target, and reason a local implementation is insufficient.
-2. If the capability is registry/publishing, define immutable archive and logical package identities plus TUF-like signed root, targets, snapshot, and timestamp metadata with key roles/thresholds, expiry, rotation/recovery, rollback/freeze protection, consistent snapshots, delegation, publisher provenance, moderation/quarantine, revocation, rate/size quotas, and client downgrade behavior. Claim equivocation detection only for publication paths covered by mandatory append-only transparency and client-verifiable inclusion/consistency proofs; otherwise describe transparency as audit evidence, not guaranteed equivocation detection.
-3. Introduce `apps/platform-server` and Elysia only now. Keep side-effect-free `app.ts`, executable `index.ts`, lifecycle-owned `runtime/`, feature `modules/`, and an Eden type-only client contract.
-4. Add PostgreSQL only for required metadata/canonical records and object storage only for immutable archives when requirements demand it. Do not add Redis by default.
-5. Enforce upload streaming limits, server-side archive revalidation, independent `archiveDigest`/`packageDigest` recomputation, safe extraction behavior, authentication/authorization where needed, auditability, secret separation, and denial-safe errors.
-6. Make the web client treat registry bytes as untrusted and run the complete G3 validation/activation pipeline locally; a server signature or hash never bypasses safety checks.
-7. If restricted rules are separately approved, design a platform-owned deterministic interpreter/bytecode with schema-validated RPC, explicit capabilities, deterministic instruction/gas accounting, memory/message bounds, versioned semantics, and no host imports. Run each instance in a disposable Worker or disposable server process with no shared mutable authority; a separate operational wall-time watchdog must terminate the container when gas accounting fails to make timely progress, without treating wall time as deterministic state.
-8. Execute only approved exact rule implementation identities. Prove gas exhaustion is deterministic, wall-time kill is an operational fail-closed outcome rather than a replay event, and either termination path cannot corrupt active packages, saves, or the host session.
-9. Verify the entire offline library and all demos with the server unavailable.
-
-### Deliverables
-
-- Accepted remote-capability and threat-model record.
-- Optional Elysia `apps/platform-server` for the named capability only.
-- Registry publish/fetch/quarantine/revocation path, if registry is selected.
-- TUF-like registry metadata and, where equivocation detection is claimed, mandatory transparency proofs and policy.
-- Security test corpus and operational recovery evidence.
-- Optional restricted deterministic interpreter and protocol, only if separately justified.
-
-### Tests and proof
-
-- Anonymous, authenticated, publisher, moderator, and revoked-key cases obey the authorization matrix for every endpoint.
-- Malformed, oversized, traversal, digest-mismatch, forbidden-content, duplicate-path, decompression-ratio, replayed-publication, and quota-abuse fixtures are rejected without activation or partial publication.
-- A fetched archive is exact-byte/`archiveDigest` verified, its TUF-like metadata chain is checked for threshold, expiry, rollback/freeze, delegation, and consistent-snapshot failures, and its logical `packageDigest` is then independently recomputed during offline-client revalidation.
-- Revocation/quarantine does not silently delete pinned local data; the client shows provenance and policy state and preserves explicit recovery choices.
-- Network loss during publish/fetch is retry-safe and cannot create an ambiguous active version.
-- Where transparency is mandatory, split-view/inconsistent-log fixtures fail inclusion/consistency verification; deployments without mandatory transparency make no equivocation-detection claim.
-- If the interpreter exists, determinism, capability denial, deterministic gas exhaustion, memory/message bounds, disposable Worker/process isolation, operational wall-time kill, semantic-version mismatch, and hostile-program fixtures all fail closed; repeated normally completed runs converge independently of wall time.
-- With the server stopped and network disabled, every G3–G7 offline install-from-file, load, save, and replay proof still passes.
-
-### Exit criteria
-
-- A named remote capability, not architectural preference, justifies every server component.
-- Registry and client both validate bytes; trust provenance never substitutes for content restrictions.
-- Any restricted runtime executes platform-defined instructions only, under bounded deterministic semantics in a disposable Worker/process; gas is deterministic and wall-time termination is operational containment.
-- Offline Meshwork remains complete and usable without Elysia.
-- Security failures are observable, recoverable, and do not partially activate content.
+- **Candidate-first chronology:** before extraction, `0.0.0-experimental.g7.1` was packed as a 24,984-byte tarball (`sha256:4f43721c7d839aae7e4632a80b02c6e67ad0050dfb196cc9867ae8131ebc658c`) and installed tarball-only into two fresh roots. Its CLI/root API passed, while undeclared-subpath, core/platform-source, workspace, and file-dependency probes failed as required. The 903-byte candidate fixture had logical `packageDigest=sha256:ec3723e18897e73ca4ab623a4e725e9bcd163e4f56cc28ad2222eb58d0a17ea9` and exact `archiveDigest=sha256:def9aed2c7efb5199f3814bbb01b2ed72a721290ad5f82f66b87f2e8c3a68d9f`.
+- **Resolved seam defects:** the `.bin` symlink broke CLI main-module detection until entry paths were compared by realpath; the first root used Node-only crypto and was not browser-consumable; production required guards, logical digesting, quotas, and strict JSON exports missing from the candidate; the initial corpus omitted hostile cases including exact raw-DEFLATE suffix consumption, reserved dynamic-Huffman `HLIT`, ill-formed UTF-16, and forbidden semantic keys; the writer restored historical deterministic fflate level-9/fixed-time output so normal built-in bytes and pins remain unchanged, while adding a deterministic per-entry level-0 fallback only when ratio policy requires it; native async hashing exposed an author-manifest mutation race, fixed by synchronous manifest/file snapshotting before the first await; the public logical-digest entry point now revalidates caller manifests before hashing while archive validation uses the already-validated fast path; CLI reads were bounded before allocation and restricted to checked regular files with source/descriptor/payload symlink rejection; tsup distribution cleaning was serialized; and CLI/metadata boundaries were hardened against undeclared core dependencies.
+- **Evidence-based extraction decision:** only `@meshwork/package-format@0.1.0` was justified. Its browser-safe root exports are `validateNmeshManifest`, the three manifest guards, `validateNmeshArchive`, `packNmesh`, `computePackageDigest`, `parseStrictJson`, format/quota constants, and format types; Node exposes the `meshwork-nmesh` CLI. Generic SHA/canonical helpers and ZIP/image/parser internals remain private. No second consumer justified `ruleset-sdk`, `adapter-pixi`, or `test-kit`; Pixi and all five rulesets remain app-local/internal.
+- **Compatibility and migration:** all app callers moved in one clean cutover. Format mechanics are supported at 0.1.0, but 0.x minor releases may require explicit migration notes and no 1.0 stability is claimed. The app still owns discovery, installation, trust, approvals, exact locks, activation, cache, records, routes, UX, and renderer composition. Historical fflate output preserves every G0–G6 package, rules, and core identity pin.
+- **Final package proof:** `meshwork-package-format-0.1.0.tgz` contains six intended files, is 33,315 bytes, and has `sha256:9c1a000452fe609c8003ed5ccff81498f5b3d3457e4526f5e19fb07a9616185d`. Two fresh tarball-only roots passed. The final 658-byte fixture retained logical `packageDigest=sha256:ec3723e18897e73ca4ab623a4e725e9bcd163e4f56cc28ad2222eb58d0a17ea9`, with exact `archiveDigest=sha256:8d852695c3c63ced131df504fbae1c2f6ab395d0a3aea8d770bb9c218bb23b4b` and payload digest `sha256:074b219621b6a9ff20f885b935d47a29b1907c926f24966b9c093f8c0edcee46`.
+- **Unchanged-platform proof:** the unchanged platform installed exact `@fixture/rules-only-game@0.2.0`, composed the bundled approved Disk implementation, produced lock digest `sha256:4a53e2b90e17f1849778500ca288d6af69f7b0819a25f7a9f063059138c81d75`, rendered one canvas with no browser errors, and accepted a legal move from revision 0 to 1. Offline reload retained the exact identity and one canvas; an uncached fetch failed.
+- **Verification counts:** boundary 25 tests/66 expectations, rules digest 6/7, package-format 74/251, core 92/3,689, and web 566/5,748 passed; all five built-in routes rendered exactly one canvas with no browser errors, and the production build passed.
 
 ### Explicit deferrals
 
-- Accounts/cloud saves/replay sharing are deferred unless they were the accepted G8 capability; otherwise they remain G9 candidates.
-- Authoritative multiplayer is deferred to G9.
-- Arbitrary third-party executable JS, TS, Wasm, dynamic module URLs, package-supplied Worker JavaScript, npm/Bun installation, lifecycle hooks, and executable package UI are forbidden throughout the roadmap. A platform-owned disposable Worker hosting G8 bytecode does not relax this prohibition.
-- Redis, multiple databases, and generalized service decomposition remain deferred until measured requirements exist.
-
-## G9 — Optional cloud and authoritative multiplayer
-
-**Status:** Optional and uncommitted<br>
-**Depends on:** [G7](#g7--out-of-tree-authoring-and-loading-seam-proof), the accepted G9 capability brief, and applicable [G8](#g8--optional-registry-and-restricted-runtime) server security prerequisites; a registry itself is not mandatory<br>
-**Gate links:** [previous: G8](#g8--optional-registry-and-restricted-runtime) · [Architecture](architecture.md) · [Platform](platform.md) · [Package System](package-system.md)
-
-### Objective
-
-Add one or more accepted cloud capabilities—accounts/cloud saves, replay sharing, or authoritative multiplayer—without weakening exact-version determinism or offline operation.
-
-### Ordered work
-
-1. Accept a separate capability brief and threat model for each selected feature; do not bundle accounts, sharing, and multiplayer by default.
-2. Reuse the G8 server composition rules if `apps/platform-server` exists, or introduce it here under the same side-effect/lifecycle/module/type-only contract if G8 was skipped.
-3. For cloud saves or replay sharing, define ownership, consent, encryption in transit/at rest, quotas, retention/deletion, conflict semantics, exact digest pinning, content scanning, and recovery when dependencies are unavailable.
-4. If authoritative multiplayer is selected, create one runtime-neutral first-party rules workspace for every server-supported ruleset. Move the implementation, approval metadata generation, and headless fixtures from app-local ownership in one clean cutover; migrate both `platform-web` and `platform-server` to that package and delete the old app-local implementation. The shared package may depend on core contracts but not either app, Vue/Quasar/PixiJS, Elysia/HTTP, storage, network, wall clock, timers, or ambient randomness.
-5. Make the Elysia server authoritative: clients authenticate, negotiate an exact approved rules tuple and `implementationDigest` plus a supported `coreSemanticsVersion`, and submit commands rather than state.
-6. Run only approval-bound exact rule implementation identities from the shared runtime-neutral package; reject unknown implementations, tuple mismatches, unsupported semantics versions, or a web/server implementation-digest mismatch before session creation.
-7. Define tick/turn deadlines, command sequence/idempotency, validation, reconnect/resume, snapshot/hash checkpoints, spectator scope if required, and terminal result recording.
-8. Treat every online client as hostile. Enforce authorization, rate and message bounds, schema validation, replay protection, isolation, timeout, and audit records.
-9. Add desynchronization detection and a deterministic incident artifact containing exact versions, seed/RNG state, accepted commands, logical ticks, hashes, and server result.
-10. Prove offline saves/replays and local package play remain independent of account and server availability.
-
-### Deliverables
-
-- Capability-specific API/data/threat contracts.
-- Optional cloud save and/or replay-sharing feature.
-- Optional authoritative multiplayer session service and deterministic incident artifacts.
-- Shared runtime-neutral first-party rules workspace and completed web/server migration, when authoritative multiplayer is selected.
-- Client degradation/recovery UX for offline, unavailable, rejected, revoked, and version-mismatch states.
-- Operational security and restore evidence for retained server data.
-
-### Tests and proof
-
-- Authorization, tenant/owner isolation, deletion/retention, quota, malformed upload, conflict, replay, and unavailable-dependency cases pass for each cloud feature.
-- Multiplayer clients cannot set board state, RNG state, score, tick, outcome, or another player's command.
-- Duplicate, reordered, late, unauthorized, malformed, oversized, and rate-exceeding commands are rejected deterministically.
-- A server replay of accepted commands reproduces checkpoint and final hashes for every supported multiplayer ruleset digest.
-- The same accepted command/tick transcript executed through the web and server hosts uses one `implementationDigest` and reproduces identical ordered events, RNG checkpoints, state checkpoints, and final hash.
-- Deliberately modified clients cannot make the server accept an illegal move or unknown rules digest.
-- Reconnect resumes from an authoritative checkpoint without accepting client state as truth.
-- Server interruption produces either a recoverable committed checkpoint or a clearly aborted session, never two winners or divergent canonical results.
-- With accounts and server unavailable, all G3–G7 offline proofs still pass.
-
-### Exit criteria
-
-- Every shipped remote feature has a named owner, threat model, retention policy, compatibility rule, and falsifiable recovery proof.
-- Multiplayer, if shipped, is command-driven and server-authoritative over approval-bound exact rule implementation identities and supported `coreSemanticsVersion` values.
-- Multiplayer does not ship until web and server consume one shared runtime-neutral rules implementation with no duplicate app-local/server copy.
-- Server and client reproduce the same canonical simulation hashes for supported semantics versions.
-- Offline play, local packages, saves, and replays do not require login or network access.
-
-### Explicit deferrals
-
-- Peer-authoritative or client-state-authoritative multiplayer is excluded.
-- Unapproved ruleset execution is excluded.
-- Third-party executable JS/TS/Wasm rules and executable package UI are forbidden throughout and beyond G9.
-- Redis, microservices, global matchmaking, spectator systems, monetization, and social features remain deferred unless each receives its own accepted capability and evidence gate.
+- A 1.0 API promise is not made; the bootstrap candidate and supported public API remain 0.x.
+- Registry publication/distribution, a restricted interpreted runtime, Elysia, cloud, and multiplayer are optional, uncommitted G8/G9 possibilities.
+- Third-party native rule modules, including JS/TS/Wasm, npm/Bun-installed rules, and executable package UI, remain forbidden. G7 did not authorize native rules or any G8 instruction-package design.
+- `ruleset-sdk`, `adapter-pixi`, and `test-kit` remain unextracted because the proof demonstrated no second consumer.
 
 ## Release and API stability policy
 
@@ -610,7 +574,7 @@ Add one or more accepted cloud capabilities—accounts/cloud saves, replay shari
 - Before G3, builds are development previews and are not described as a complete product.
 - G3 may produce the first offline preview release because it has complete install/load/unload, two demos, resource variation, saves/replays, and rollback.
 - G4–G7 may produce successive offline 0.x releases. A later demo gate must not retroactively weaken the G3 offline contract.
-- G8/G9 features use separate preview labels until their security, recovery, and offline-degradation exit criteria pass.
+- Any capability selected from [Future Roadmap](roadmap-future.md) must use its own preview label until its capability-specific security, recovery, and offline-degradation exit criteria pass.
 - Gate completion is recorded by the exact source revision, Bun version, lockfile digest, test command, fixture corpus version, and expected canonical hashes.
 
 ### Version dimensions
@@ -630,7 +594,7 @@ Changing one dimension does not silently imply compatibility in another. Saves, 
 - Capsule/Virus convergence must require no new core primitive, or any addition must satisfy the G6 game-neutral falsification rule, before 1.0 consideration.
 - Breaking 0.x changes require an explicit migration note, updated conformance fixtures, and clean migration of every in-repository caller; no compatibility shim is left by default.
 - Internal modules are not public merely because source files are reachable. Only declared package exports are supported.
-- Experimental candidate publication does not equal extraction or stability. G7 first publishes only the explicitly experimental 0.x package-format/authoring CLI candidate tarball needed for the out-of-tree proof; supported extraction and any stabilization decision follow that proof, require real consumers and compatibility evidence, and remain 0.x under this policy.
+- Experimental candidate publication did not equal extraction or stability. G7 published the explicitly experimental 0.x package-format/authoring CLI candidate only for the out-of-tree proof, then extracted the supported `@meshwork/package-format@0.1.0` root API and CLI after real-consumer and compatibility evidence; the supported seam remains 0.x under this policy.
 
 ### 1.0 readiness
 
@@ -643,42 +607,28 @@ A 1.0 proposal is eligible only when all of the following are true:
 - Save/replay migration and exact-digest retention policy are demonstrated across at least one released 0.x compatibility transition.
 - Package security restrictions and atomic rollback have remained invariant across that transition.
 
-G8/G9 are not prerequisites for framework 1.0 because remote capabilities are optional. Any remote API follows its own stability track and cannot inherit core stability by association.
+[G8](roadmap-future.md#g8--optional-registry-and-restricted-runtime) and [G9](roadmap-future.md#g9--optional-cloud-and-authoritative-multiplayer) are not prerequisites for framework 1.0 because remote capabilities are optional. Any accepted remote API follows its own stability track and cannot inherit core stability by association.
 
 ## Risk register
 
-| Risk                                                           | Earliest gate | Falsification signal                                      | Mitigation and owner gate                                                                                                                                   |
-| -------------------------------------------------------------- | ------------: | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Workspace migration breaks the existing Quasar app             |            G0 | Baseline route no longer boots after move                 | Capture baseline first; move composition root before feature work; prove boot at G0                                                                         |
-| Root checks document but do not enforce boundaries             |            G0 | Negative dependency/import fixture passes                 | Executable manifest/import boundary checker with failing fixtures at G0                                                                                     |
-| Determinism leaks through clock, renderer, or device input     |         G1–G2 | Hash changes with cadence, animation, or input device     | Logical ticks and commands only; cross-cadence/headless replay proofs at G2                                                                                 |
-| Core becomes a collection of game-ID branches                  |         G1–G6 | Shared code switches on demo identity                     | Game-neutral contracts and full cross-demo matrix; block each demo gate                                                                                     |
-| Projection is mistaken for topology                            |            G4 | Isometric mode changes state/path result                  | One square fixture rendered both ways with identical commands/state/hash                                                                                    |
-| Supported package extraction happens before a real seam exists |         G0–G6 | Empty or single-use supported packages appear             | Keep candidates internal through G6; at G7 distribute only the experimental bootstrap tarball, then permit supported extraction after the out-of-tree proof |
-| Archive handling permits traversal or resource exhaustion      |            G3 | Malicious archive reaches activation or exhausts quota    | Normalization, duplicate rejection, quotas, staged verification, atomic activation                                                                          |
-| A valid hash/signature is mistaken for safe content            |         G3/G8 | Signed package bypasses forbidden-content checks          | Treat integrity and provenance separately; revalidate all bytes on client and server                                                                        |
-| Save/replay silently substitutes dependencies                  |            G3 | Missing digest resolves to a newer compatible range       | Exact lock graph and digest pinning; explicit missing-version recovery                                                                                      |
-| Animation controls rule ordering                               |            G5 | Skipping animation changes cascade hash                   | Events are outputs; headless/full/skipped animation equivalence proof                                                                                       |
-| Capsule/Virus causes premature generic abstractions            |            G6 | New primitive carries demo terminology or only one use    | Freeze primitive inventory; require game-neutral failing fixture and cross-demo reuse                                                                       |
-| Out-of-tree packages rely on monorepo internals                |            G7 | Fixture needs relative source import or undeclared export | Clean external project and packed-artifact smoke proof before stabilization                                                                                 |
-| Registry turns remote content into trusted code                |            G8 | Downloaded package executes host-language content         | Declarative allowlist; local revalidation; no JS/TS/Wasm/executable UI                                                                                      |
-| Restricted interpreter escapes limits or diverges              |            G8 | Host access, unbounded execution, or hash divergence      | Capabilities, schema RPC, gas/memory/message bounds, watchdog, versioned semantics                                                                          |
-| Backend exists without a user capability                       |         G8/G9 | Server modules have no accepted outcome                   | Capability brief is a hard dependency; Elysia added only after acceptance                                                                                   |
-| Multiplayer trusts client state                                |            G9 | Client can set state/RNG/score/outcome                    | Server-authoritative command protocol with exact approved digests and replay proof                                                                          |
-| Remote outage degrades offline product                         |         G8/G9 | Local package, save, or replay requires server            | Network-disabled G3–G7 suite is an exit criterion for both optional gates                                                                                   |
-| Third-party names or assets create provenance risk             |         G1–G6 | Demo includes borrowed branding/assets                    | Generic demo names, original assets, and provenance review at each demo gate                                                                                |
+| Risk                                                           | Earliest gate | Falsification signal                                        | Mitigation and owner gate                                                                                                                                   |
+| -------------------------------------------------------------- | ------------: | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Workspace migration breaks the existing Quasar app             |            G0 | Baseline route no longer boots after move                   | Capture baseline first; move composition root before feature work; prove boot at G0                                                                         |
+| Root checks document but do not enforce boundaries             |            G0 | Negative dependency/import fixture passes                   | Executable manifest/import boundary checker with failing fixtures at G0                                                                                     |
+| Determinism leaks through clock, renderer, or device input     |         G1–G2 | Hash changes with cadence, animation, or input device       | Logical ticks and commands only; cross-cadence/headless replay proofs at G2                                                                                 |
+| Core becomes a collection of game-ID branches                  |         G1–G6 | Shared code switches on demo identity                       | Game-neutral contracts and full cross-demo matrix; block each demo gate                                                                                     |
+| Projection is mistaken for topology                            |            G4 | Isometric mode changes state/path result                    | One square fixture rendered both ways with identical commands/state/hash                                                                                    |
+| Supported package extraction happens before a real seam exists |         G0–G6 | Empty or single-use supported packages appear               | Keep candidates internal through G6; at G7 distribute only the experimental bootstrap tarball, then permit supported extraction after the out-of-tree proof |
+| Archive handling permits traversal or resource exhaustion      |            G3 | Malicious archive reaches activation or exhausts quota      | Normalization, duplicate rejection, quotas, staged verification, atomic activation                                                                          |
+| A valid hash/signature is mistaken for safe content            |            G3 | Locally installed content bypasses forbidden-content checks | Treat integrity and safety separately; revalidate all bytes before activation                                                                               |
+| Save/replay silently substitutes dependencies                  |            G3 | Missing digest resolves to a newer compatible range         | Exact lock graph and digest pinning; explicit missing-version recovery                                                                                      |
+| Animation controls rule ordering                               |            G5 | Skipping animation changes cascade hash                     | Events are outputs; headless/full/skipped animation equivalence proof                                                                                       |
+| Capsule/Virus causes premature generic abstractions            |            G6 | New primitive carries demo terminology or only one use      | Freeze primitive inventory; require game-neutral failing fixture and cross-demo reuse                                                                       |
+| Out-of-tree packages rely on monorepo internals                |            G7 | Fixture needs relative source import or undeclared export   | Clean external project and packed-artifact smoke proof before stabilization                                                                                 |
+| Third-party names or assets create provenance risk             |         G1–G6 | Demo includes borrowed branding/assets                      | Generic demo names, original assets, and provenance review at each demo gate                                                                                |
 
-A risk is closed only by its gate evidence; prose acceptance alone does not reduce it. New risks that change trust, persistence, deterministic semantics, or dependency direction must be assigned to the earliest gate that can falsify them.
+A completed-gate risk is closed only by its recorded evidence; prose acceptance alone does not reduce it. Risks and activation conditions for uncommitted remote capabilities live in [Future Roadmap](roadmap-future.md).
 
-## Next concrete actions
+## Conclusion
 
-These actions begin G0 and are intentionally limited to work that does not depend on later gates:
-
-1. Record the current scaffold boot command, visible baseline route, Bun version, and lockfile digest.
-2. Draft the exact root workspace manifest for only `apps/platform-web` and `packages/core`.
-3. Move the Quasar composition root to `apps/platform-web` and reproduce the recorded baseline before adding framework features.
-4. Create `packages/core` with no browser or application dependencies and define its first 0.x command, logical tick, RNG, transition, event, snapshot, replay, and canonical-hash contracts.
-5. Implement workspace-local `check` commands and the root aggregate check.
-6. Implement the root workspace-boundary checker and its three required negative fixtures: package-to-app dependency, forbidden core import, and cross-workspace relative import.
-7. Add the square-topology deterministic reference fixture and prove identical repeated snapshots/events/RNG/final hash in a browser-free Bun test.
-8. Close G0 only after the migrated app boot proof and every G0 negative/positive check passes; then begin the [G1 Disk Flipping slice](#g1--disk-flipping-first-end-to-end-slice).
+G0–G7 are complete. There is no next mandatory gate. The offline product and supported `@meshwork/package-format@0.1.0` seam do not depend on remote services. Any later implementer must begin with a separate user-approved capability brief in [Future Roadmap](roadmap-future.md), selecting [G8](roadmap-future.md#g8--optional-registry-and-restricted-runtime), [G9](roadmap-future.md#g9--optional-cloud-and-authoritative-multiplayer), or an explicitly permitted independent path without implying acceptance of any other capability.

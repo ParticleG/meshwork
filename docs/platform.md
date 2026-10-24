@@ -2,17 +2,18 @@
 
 ## Status and scope
 
-This document defines the planned Meshwork platform product. The repository currently contains only a fresh Quasar scaffold; the routes, stores, `GameHost`, PixiJS adapter, package library, persistence layer, developer tools, and server described here are target architecture, not implemented behavior.
+G0–G7 are closed; G8/G9 remain optional and uncommitted. The current offline product includes post-G7 usability corrections without adding a server, registry, interpreter, or executable package code. Its 22-coordinate catalog retains the original 18 exactly and adds Falling Blocks game/rules 0.2.0 with Plain/Contrast resources 0.5.0. The enhanced game uses the independent `@meshwork/rules-falling-blocks/v2` approval; old exact locks and records retain v1. Capsule/Virus still uses `meshwork.rules.capsule-virus.g6` at `sha256:ef03df639cf7bf3a1382e347126967c10c89e5800caa5924c6538c438607432b`, with lock `sha256:3cdf663473296e8992335b91cedf7011dae5dcca0b270dd9ac6918087a552b03`. G7 extracted only runtime-neutral format mechanics to `packages/package-format`; all package/record policy remains app-owned.
 
 Read this document with:
 
 - [Architecture](./architecture.md) for workspace boundaries, dependency direction, and deterministic-core invariants.
 - [Package system](./package-system.md) for archive format, validation, trust tiers, locking, and activation.
 - [Demos](./demos.md) for the product scenarios that prove platform behavior.
-- [Roadmap](./roadmap.md) for implementation order and exit gates.
+- [Completed Roadmap](./roadmap.md) for G0–G7 implementation history and accepted exit-gate evidence.
+- [Unfinished Roadmap](./roadmap-future.md) for optional, uncommitted G8/G9 planning only.
 - [Documentation index](./README.md) for status and reading order.
 
-The platform is the user-facing product built on Meshwork's framework. Framework packages define deterministic simulation contracts. `apps/platform-web` owns product policy: discovery, installation, trust decisions, local persistence, routes, Quasar state, error presentation, and renderer composition. The optional `apps/platform-server` owns accepted remote capabilities. Product code may depend on framework packages; framework packages must not depend on either app.
+The platform is the user-facing product built on Meshwork's framework. Framework packages define deterministic simulation contracts. `apps/platform-web` owns product policy: discovery, installation, trust decisions, local persistence, routes, Quasar state, error presentation, and renderer composition. No server application exists at G7. Product code may depend on framework packages; framework packages must not depend on either app.
 
 ## Product principles
 
@@ -25,12 +26,14 @@ The platform is the user-facing product built on Meshwork's framework. Framework
 
 ## Local-first user journeys
 
+The journeys below are the current G7 local-first product contract. They use the supported `@meshwork/package-format@0.1.0` mechanics beneath app-owned policy services.
+
 ### First launch
 
 1. The application opens the local library without performing a blocking network request.
 2. It initializes local metadata and checks supported local storage capabilities.
 3. If no game is installed, it offers bundled first-party demos and a local `.nmesh` import action.
-4. Network-backed discovery appears only when a registry capability has been added and the user chooses it.
+4. Network-backed discovery does not exist at G7; its optional planning is confined to the unfinished roadmap.
 5. Storage or migration failures open a recoverable error view rather than leaving an indefinite loading screen.
 
 ### Install a local package
@@ -46,14 +49,14 @@ Detailed archive and trust requirements belong to the [package-system design](./
 
 ### Launch and play
 
-1. The user selects a game and, when available, a compatible resource pack.
-2. The platform resolves exact installed digests and validates launch compatibility before creating a host.
-3. `GameHost` loads the definition and approved rules adapter, creates the deterministic core session, then mounts the Pixi canvas island.
-4. Device input is mapped into semantic commands. Only validated commands and logical ticks enter core.
-5. Core transitions update the session; domain events feed presentation effects and replay recording.
-6. Leaving the route prompts only when local state has uncommitted changes. Teardown always releases renderer, input, resource, and subscription ownership.
+1. The user selects Disk Flipping, Falling Blocks, Micro Tactics, Match Three, or Capsule/Virus and a compatible resource pack.
+2. The platform resolves exact installed digests and performs semantic launch preflight before creating a host: game/rules/resource meanings, approval, schemas, topology, config, and resource-theme contract must agree.
+3. `GameHost` loads the definition and exact approved static rules adapter, creates the deterministic session, then mounts one Pixi canvas island.
+4. Pointer, keyboard, and gamepad input are normalized into semantic intents and commands. Only validated commands and logical ticks enter core.
+5. Core transitions and authoritative queries update the session. Micro terrain, occupancy, effect, path, range, and target overlays derive from one immutable snapshot revision. Match swaps and Capsule movement, rotation, locking, clearing, severing, gravity waves, caps, and outcomes are decided entirely by rules; their ordered domain events are presentation facts rather than animation authority.
+6. Leaving the route prompts only for uncommitted local changes. Teardown releases renderer, input, resource, animation, and subscription ownership.
 
-Changing a resource pack must not change the simulation hash. Changing between orthographic and isometric projection must not change topology or state. Logical topology is `square | hex | graph`; projection is presentation only.
+Resource swaps atomically preflight and build a candidate presentation generation while preserving the session revision, RNG, scheduler, replay cursor, and command order. Orthographic/isometric remounts, Match full/accelerated/skipped animation, and Capsule full/accelerated/skipped/immediate convergence are presentation-only and preserve authoritative state bytes. A failed or aborted candidate leaves the prior canvas generation and active exact graph intact.
 
 ### Save, resume, and replay
 
@@ -62,18 +65,24 @@ Changing a resource pack must not change the simulation hash. Changing between o
 - Resume and replay re-resolve the exact lock and recheck every logical `packageDigest` and exact-byte `archiveDigest`, current trust policy, and the immutable rules approval tuple `{rulesPackageDigest, rulesContract, apiVersion, coreSemanticsVersion}`. The approved record must still select the pinned `implementationId`, `implementationDigest`, and command/configuration/state/event schemas. A near SemVer, newly trusted artifact, identifier-only implementation match, or different archive is never substituted silently.
 - Verification constructs a fresh deterministic session from trusted installed initial definitions and replays the entire validated command/tick transcript under the pinned `coreSemanticsVersion`. Only after schema validation, command acceptance, checkpoint/hash comparisons, and final-state convergence may a checkpoint be accepted as a resume optimization; imported state is never itself authoritative.
 - A local snapshot that lacks a verifiable full transcript, exact retained definitions, approval identity, or compatible core semantics remains quarantined/unverified with an explicit inspect, remove, or recover-exact-dependencies action. It does not silently load. `coreSemanticsVersion` plus conformance evidence governs reproducibility; the design does not assume a retained core binary digest.
-- Replay playback is independent of wall-clock and render cadence. Playback speed changes presentation scheduling only. Export and import remain explicit local actions, and verification uses installed content-addressed records while offline; an optional registry may retrieve a missing exact digest but is never required for records whose dependencies are retained locally.
+- `Resume save` opens the verified final session and permits further commands. `Open replay` first verifies the complete transcript, then creates a fresh session from the exact trusted initial definitions and automatically presents recorded inputs at a 500 ms cadence. Play/pause, restart, and progress are presentation controls, not video playback or a source of logical ticks. Replay remains read-only while playing, paused, and complete; hidden-page and renderer/resource suspension do not produce catch-up inputs.
+- Match records created during event animation capture the accepted authoritative revision rather than transient display state; strict reopen reconstructs revision, score, moves, RNG position, and transcript from the exact pinned Match approval and retained local definitions.
+- Capsule records created during convergence capture the accepted authoritative revision rather than transient display state; exact offline reopen reconstructs the session from the pinned Capsule lock, approval, trusted definitions, seeded RNG state, and complete command/logical-tick transcript.
 - Any future online service treats uploaded saves, replays, checkpoints, hashes, and snapshots as hostile data. An authoritative server accepts only validated client commands for its own session and never accepts client-provided state as authority.
 
 ### Offline return
 
-When the device is offline, installed packages, local saves, and local replays remain usable. Registry search, publishing, cloud sync, shared replay links, and multiplayer may show an offline state if those modules exist. Their failure must not block application startup, library browsing, settings, package import, or local play.
+When the device is offline, installed packages, local saves, and local replays remain usable. Application startup, library browsing, settings, package import, and local play require no registry, account, cloud, replay-sharing, or multiplayer module.
+
+The production worker precaches generated assets, shell-linked icons, and shipped root favicon/manifest files. Minified unquoted HTML attributes are supported; an uncached request still fails instead of receiving fabricated content. Production `frame-ancestors 'none'` is delivered as an HTTP header, not an ignored meta directive. The meta policy retains the other production restrictions, including the exact `vue meshwork-offline-worker` Trusted Types allowlist. Browser-extension policy failures do not justify widening that allowlist.
+
+After rebuilding, allow `/sw.js` to update, then close all tabs for the preview origin and reopen it so the waiting worker can activate. Do not clear site data to update the shell: that would also remove local packages and records.
 
 ## Web application organization
 
-The immediate composition root is `apps/platform-web` in the Bun workspace. Features remain local to the Quasar app until reuse is demonstrated.
+The composition root is `apps/platform-web` in the Bun workspace. Reusable format mechanics now live in `packages/package-format`; features and presentation remain local to the Quasar app until reuse is demonstrated.
 
-A planned feature-oriented shape is:
+The current G7 product retains the G6 `src/rulesets/capsule-virus` route/host/play view, controls, accessible presentation, convergence modes, and theme-v4 selection while migrating format mechanics without changing platform behavior. The feature-oriented shape is:
 
 ```text
 apps/platform-web/
@@ -90,35 +99,38 @@ apps/platform-web/
       replays/            # Replay list, playback, import/export
       settings/           # Input, accessibility, storage, diagnostics policy
       developer-tools/    # Opt-in inspection and deterministic diagnostics
-      registry/           # Deferred remote discovery/publishing UI
-      account/            # Deferred account/cloud UI
-      multiplayer/        # Deferred remote-session UI
+      registry/           # Optional/uncommitted remote discovery/publishing UI
+      account/            # Optional/uncommitted account/cloud UI
+      multiplayer/        # Optional/uncommitted remote-session UI
     stores/               # Thin cross-feature Pinia coordination stores
     platform/             # Local persistence, package repository, policy services
-    renderer/pixi/        # Internal first adapter until extraction is justified
+    renderer/pixi/        # Current internal adapter; G7 found no second consumer
 ```
 
-This is a target organization, not a statement that these directories exist. The scaffold's filename-based routing remains authoritative: each file under `src/pages` defines a route and is only a thin wrapper that delegates to a feature-owned workflow. Feature modules own workflow components, composables, route-facing metadata, and feature-local services. `src/router` owns router construction, integration, and guards only; it does not duplicate the filename-derived route table or absorb feature workflows. Shared code moves upward only after multiple real consumers prove the seam.
+The library, installer, records, play, five rulesets, semantic input, renderer, and platform policy paths are current and app-owned at G7. `packages/package-format` owns only runtime-neutral format mechanics. Registry, account, multiplayer, public SDK, and extracted Pixi adapter areas remain optional and uncommitted. Filename-based routing remains authoritative: each file under `src/pages` defines a thin route wrapper delegating to a feature workflow; `src/router` owns construction and guards only.
 
-### Planned routes
+### Current G0–G7 and optional routes
 
-| Route                     | Feature                                        | Offline | Ownership                           |
-| ------------------------- | ---------------------------------------------- | ------: | ----------------------------------- |
-| `/`                       | Home/recent activity                           |     Yes | Product navigation only             |
-| `/library`                | Installed games and resource packs             |     Yes | Local package repository            |
-| `/library/:packageId`     | Package details, versions, trust, dependencies |     Yes | Package policy and metadata         |
-| `/install`                | Local import and staged review                 |     Yes | Installer transaction               |
-| `/play/:gameId`           | Active game host and Pixi canvas               |     Yes | Route-scoped `GameHost`             |
-| `/saves`                  | Local save management                          |     Yes | Local save repository               |
-| `/replays`                | Local replay management                        |     Yes | Local replay repository             |
-| `/replays/:replayId`      | Deterministic replay player                    |     Yes | Route-scoped replay host            |
-| `/settings`               | Input, accessibility, storage, diagnostics     |     Yes | User preference stores/services     |
-| `/developer`              | Opt-in developer tools                         |     Yes | Diagnostic projections only         |
-| `/registry`               | Deferred remote package discovery              |      No | Registry client, when accepted      |
-| `/account`                | Deferred account and cloud status              |  Partly | Account/cloud client, when accepted |
-| `/multiplayer/:sessionId` | Deferred authoritative session                 |      No | Multiplayer client, when accepted   |
+| Route                       | Feature                                                | Offline | Ownership                        |
+| --------------------------- | ------------------------------------------------------ | ------: | -------------------------------- |
+| `/#/`                       | Home/recent activity                                   |     Yes | Current product navigation       |
+| `/#/play/disk-flipping`     | Package-aware Disk Flipping and Pixi canvas            |     Yes | Current G3 play workflow         |
+| `/#/play/falling-blocks`    | Package-aware Falling Blocks and Pixi canvas           |     Yes | Current G3 play workflow         |
+| `/#/play/micro-tactics`     | Package-aware Micro Tactics and Pixi canvas            |     Yes | Current G4 play workflow         |
+| `/#/play/match-three`       | Package-aware Match Three and event-driven Pixi canvas |     Yes | Current G5 play workflow         |
+| `/#/play/capsule-virus`     | Package-aware Capsule/Virus and convergent Pixi canvas |     Yes | Current G6 play workflow         |
+| `/#/library`                | Installed games, rules, and resource packages          |     Yes | Current G4 package repository    |
+| `/#/library/:packageDigest` | Exact package detail, dependencies, trust, and pins    |     Yes | Current G3 package policy        |
+| `/#/install`                | Local import and staged review                         |     Yes | Current G3 installer transaction |
+| `/#/records`                | Save and replay catalog                                |     Yes | Current G3 record repository     |
+| `/#/records/view`           | Resume or deterministic replay                         |     Yes | Current G3 record workflow       |
+| `/#/settings`               | Input, accessibility, storage, diagnostics             |     Yes | Planned preference services      |
+| `/#/developer`              | Opt-in developer tools                                 |     Yes | Planned diagnostic projections   |
+| `/#/registry`               | Optional remote package discovery                      |      No | Uncommitted G8 possibility       |
+| `/#/account`                | Optional account and cloud status                      |  Partly | Uncommitted G9 possibility       |
+| `/#/multiplayer/:sessionId` | Optional authoritative session                         |      No | Uncommitted G9 possibility       |
 
-Route paths are generated from the thin `src/pages` wrappers; the table above describes their intended public shape rather than a second hand-maintained route configuration. Router setup and guards may verify local identifiers, installed digests, compatibility, and unsaved-session navigation. They must not create core sessions or Pixi applications. After navigation succeeds, the feature workflow reached through the page wrapper owns host creation, and route disposal owns teardown.
+Route paths are generated from thin `src/pages` wrappers. The shared `[gameId].vue` wrapper dispatches the five bundled exact game identities—Disk Flipping, Falling Blocks, Micro Tactics, Match Three, and Capsule/Virus—through the package-aware play service; unsupported or unresolved identities render recovery instead of a canvas. Router setup and guards may verify local identifiers, installed digests, compatibility, and unsaved-session navigation, but do not create core sessions or Pixi applications. After navigation succeeds, the feature workflow owns host creation, and route disposal owns teardown.
 
 ## Quasar and Pinia ownership
 
@@ -144,7 +156,7 @@ Quasar owns the application shell, routing integration, dialogs, notifications, 
 
 ## `GameHost` lifecycle
 
-`GameHost` is a planned platform composition service, not a new framework API. It binds one resolved package graph, one core session, one renderer adapter, input mapping, replay/save integration, and product diagnostics.
+The current package-aware play composition binds one resolved exact package graph, one approved app-local rules implementation, one deterministic core session, one renderer adapter, semantic input, record integration, and product diagnostics. Disk Flipping, Falling Blocks, Micro Tactics, Match Three, and Capsule/Virus hosts remain internal; none is a framework or supported package API.
 
 ### Lifecycle states
 
@@ -155,17 +167,17 @@ idle -> resolving -> loading -> ready -> running <-> paused
                                     failed     stopping -> stopped
 ```
 
-A generation token or equivalent ownership check prevents a late asynchronous completion from an earlier load from attaching to a newer route session.
+Activation requests enter a cancellation-safe FIFO. Each request owns an `AbortSignal` and generation token; a superseding route or activation aborts stale work, and every asynchronous boundary rechecks both before it may publish state, attach input, or mount a canvas. A late completion from an earlier load can therefore neither overtake a queued request nor attach to a newer route session.
 
 ### Create and load
 
-1. Accept only a platform-produced launch descriptor containing the exact activation lock (`packageDigest` and `archiveDigest` identities), chosen resources, projection, requested mode, and the complete rules tuple `{rulesPackageDigest, rulesContract, apiVersion, coreSemanticsVersion}`.
-2. Resolve installed bytes through the package repository; do not let the renderer or rules implementation fetch arbitrary URLs. Revalidate the lock, content, current trust decision, and compatibility before constructing executable objects.
-3. Resolve the tuple through the immutable platform approval table. It must select exactly the pinned `implementationId`, `implementationDigest`, and strict command/configuration/state/event schemas; package data cannot select or override a module, schema, or implementation identity.
-4. Load only the corresponding reviewed first-party static rules module. Its import graph must be browser-free and free of ambient DOM, network, storage, filesystem, process, environment, clock, and unseeded-random authority.
-5. Create an abort scope and resource ledger for the generation. Pass rules only copied, validated, and frozen deterministic data and narrow frozen capabilities; never pass browser globals, mutable host objects, service handles, renderer objects, or ambient authority.
-6. Decode bounded resources and construct the core session only after the approved schemas validate the definition/rules inputs. Exact implementation behavior is pinned by `implementationDigest`; core reproducibility is governed by the approved `coreSemanticsVersion` and conformance evidence, not a presumed retained core binary.
-7. Construct the Pixi adapter only after a canvas mount element exists, then attach input and resize services after the adapter is ready.
+1. Accept only a platform-produced launch descriptor containing the exact activation lock (`packageDigest` and `archiveDigest` identities), chosen resources, projection, requested mode, and complete rules tuple.
+2. Resolve installed bytes and revalidate the lock, content, trust, and compatibility without renderer/rules URL access.
+3. Resolve the tuple through the immutable approval table and require the pinned implementation identity/digest and schemas.
+4. Load only the corresponding reviewed first-party static rules module; `.nmesh` supplies no executable package code.
+5. Run atomic semantic preflight across game config, topology, rules defaults, approval schemas, and the selected resource theme before constructing executable objects. Capsule/Virus requires theme schema v4, Match Three v3, and Micro Tactics v2. Disk and legacy Falling retain their exact v1 resource locks; enhanced Falling pins the 0.5.0 resource releases declaring the v2 rules contract and reusing v4 palette data.
+6. Create abort/resource ownership, then construct the deterministic session from copied, validated, frozen definitions and narrow capabilities.
+7. Construct exactly one Pixi adapter after a mount exists, and attach input/resize after it is ready. Resource or projection changes build a candidate generation and atomically remount without recreating the session.
 8. Publish a serializable ready summary to Pinia. A failure transitions once to `failed` and releases every partially acquired resource.
 
 ### Run and pause
@@ -174,6 +186,7 @@ A generation token or equivalent ownership check prevents a late asynchronous co
 - `pause` stops local command/tick production and presentation advancement without rewriting authoritative state.
 - Browser visibility loss, route overlays, and user pause are distinct reasons. The host resumes only when all active pause reasons clear.
 - Multiplayer pause policy is server-defined; hiding a client never pauses an authoritative server session.
+- Match animation speed and skip controls change only consumption of already-emitted domain events. They neither gate command acceptance nor alter authority, and save/replay operations bind the accepted snapshot revision even while effects remain in flight.
 
 ### Stop and dispose
 
@@ -192,11 +205,11 @@ Hot reload, navigation, failed loads, and retry must not leave duplicate canvase
 
 ## PixiJS canvas island
 
-PixiJS 8.19 is the planned first presentation adapter. Vue owns the page and a single mount element; Pixi owns the canvas subtree and scene graph beneath that element. Vue must not reconcile Pixi display objects, and Pixi must not write application navigation or dialog DOM.
+PixiJS 8.19 is the current internal G1–G7 presentation adapter at `apps/platform-web/src/renderer/pixi`. The G7 evidence did not justify `@meshwork/adapter-pixi`, so no extraction is scheduled. Vue owns each play view and a single mount element; Pixi owns the canvas subtree and scene graph beneath that element. Vue must not reconcile Pixi display objects, and Pixi must not write application navigation or dialog DOM.
 
 ### Scene composition
 
-The adapter should separate stable layers such as board/background, entities, effects, overlays, and debug visuals. It consumes immutable core snapshots and ordered domain events. Snapshot rendering establishes truth; event-driven effects provide transient presentation. If an animation is skipped, interrupted, or reduced for accessibility, the next snapshot still renders correctly.
+The adapter separates stable layers such as board/background, entities, effects, overlays, and debug visuals. It consumes immutable core snapshots and ordered domain events. Snapshot rendering establishes truth; event-driven effects provide transient presentation. Match Three consumes its complete cascade/shuffle sequence in full, accelerated, or skipped mode. Capsule/Virus consumes its lock, clear, sever, gravity-wave, cap, and outcome facts in full, accelerated, skipped, or immediate mode. Every mode converges on the same authoritative snapshot, revision, RNG, scheduler position, and transcript.
 
 ### Input path
 
@@ -218,7 +231,7 @@ The renderer asks framework geometry/topology contracts about logical cells and 
 
 ### Frame and tick handling
 
-Pixi's ticker supplies presentation time for interpolation and effects. It is not the logical clock. Tick-driven simulations receive explicit logical ticks from a scheduler whose emitted tick sequence is recordable and reproducible. Long frames may change how many presentation frames are shown, never the authoritative ordering of ticks and commands. Replay playback can render zero, one, or many frames between authoritative steps without changing the result.
+Pixi's ticker supplies presentation time for interpolation and effects. It is not the logical clock. Falling Blocks receives explicit logical ticks through the reusable future-only scheduler and `src/features/play/logical-tick-driver.ts`; the emitted sequence is recordable and reproducible. Long frames may change how many presentation frames are shown, never the authoritative ordering of ticks and commands. The G2 cadence corpus proved invariant decisions, revision sequence, events, final snapshot, and transcript across render cadences; its final-snapshot hash is `3f49e83af66699ff0052fc7dd50236c5cf17d4c260d90f90bd274b65ed482a29`.
 
 ### Resize and density
 
@@ -236,22 +249,13 @@ A route-scoped resize observer updates renderer dimensions and camera framing. R
 
 ## Production browser policy
 
-Production delivery treats the browser application as a fixed, self-contained build. The build may bundle Quasar, Vue, Pinia, PixiJS, and reviewed first-party rules modules into same-origin JavaScript; no MVP feature requires runtime code generation, inline script, a blob/data script URL, or a package-provided worker.
+Production delivery is a fixed, self-contained build. The build bundles Quasar, Vue, Pinia, PixiJS, and reviewed first-party rules modules into same-origin JavaScript; package content cannot supply code, workers, frames, or network authority.
 
-The deployed Content Security Policy is verified against built SPA and PWA artifacts and includes, at minimum:
+The verified response CSP is restrictive and includes `worker-src 'self'`, `connect-src 'self'`, `require-trusted-types-for 'script'`, and `trusted-types vue meshwork-offline-worker` together with the existing self-only script/default policy and disabled object, base, frame, and media surfaces. `img-src 'self' blob:` is limited to already validated bounded PNG/WebP bytes; `blob:` is never a script or worker source.
 
-- `default-src 'self'` as the fallback for every unspecified resource class;
-- `script-src 'self'` with no `'unsafe-eval'`, `'unsafe-inline'`, `blob:`, or `data:` script source;
-- `worker-src 'self'` only, scoped to reviewed same-origin application/service workers; package content cannot create workers, and blob workers are forbidden;
-- `connect-src 'self'` for the offline/static deployment, widened only to named accepted registry/account/multiplayer origins when those deferred capabilities exist;
-- `img-src 'self' blob:` only. A `blob:` URL is created solely from a package image whose bytes, digest, declared type, decoded type, dimensions, and quota were validated, is passed only to the image/texture pipeline, and is revoked when its owning resource is released. `blob:` is not allowed for scripts or workers, and `data:` images are not required;
-- `style-src 'self' 'unsafe-inline'` for Quasar's tested runtime style attributes, with the exception limited to styles and no package-controlled value allowed to enter a style sink;
-- `font-src 'self'` and `media-src 'none'` for the MVP;
-- `object-src 'none'`, `base-uri 'none'`, `frame-src 'none'`, `frame-ancestors 'none'`, and `form-action 'self'`; embedding or framing requires a later explicit threat model and policy change.
+The `vue` policy is reserved for the framework. `meshwork-offline-worker` can create only `/sw.js`; package-controlled values cannot enter it. Creating a `default` Trusted Types policy and direct `innerHTML` assignment are blocked. Package text uses Vue interpolation or text nodes, never HTML/script/style/URL sinks.
 
-Package names, descriptions, localization strings, diagnostics, and other package-controlled text are rendered through Vue text interpolation or explicit text nodes. They are never passed to `v-html`, `innerHTML`, script sinks, CSS injection, or URL construction. Trusted Types are enforced where supported with `require-trusted-types-for 'script'` and a narrowly named application policy; unsupported browsers still rely on the same no-HTML rendering rule and CSP.
-
-Release verification serves the built SPA and installed PWA path through the production-equivalent host, captures effective response headers for the document, scripts, workers, and immutable assets, and fails when the CSP is absent or weakened, a required asset violates it, or a build emits inline/eval/blob/data executable code. Pixi renders through its same-origin bundled module and canvas/WebGL APIs, so this policy does not require relaxing `script-src`.
+The fixed platform-owned `/sw.js` is served with no-cache semantics. Its versioned, build-generated precache is bounded to the emitted application shell and assets, including boot chunks; packages cannot add URLs or code to it. Production verification covers the effective headers, Trusted Types enforcement, CacheStorage population, explicit HTTP-cache clearing, and offline reload.
 
 ## Package library and installation UX
 
@@ -286,27 +290,26 @@ The primary message states what failed and whether the prior installation remain
 
 ## Local persistence and offline behavior
 
-Persistence is hidden behind platform-owned repositories so routes and stores do not depend on a particular browser database. IndexedDB is the likely browser implementation for archive blobs, locks, saves, replays, and catalogs; small preferences may use a simpler key/value facility. The choice remains an app concern and must not leak into `packages/core`.
+Persistence is hidden behind app-owned repositories so routes and stores do not depend on browser storage details and no public package contract is implied. The browser implementation uses IndexedDB for archives, exact activation locks, saves, replays, catalogs, and pin metadata; the memory implementation preserves the same exact identity and transaction semantics for bounded environments and verification. Neither leaks into `packages/core`.
 
 ### Data classes
 
-| Data                    | Identity/consistency                                                                                                     | Offline rule                                          |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
-| Installed archive       | Distinct logical `packageDigest` and exact-byte `archiveDigest`                                                          | Must remain launchable while retained                 |
-| Activation graph        | Atomic exact digest lock                                                                                                 | Failed update preserves prior graph                   |
-| Save                    | Stable local ID plus exact lock, rules approval/implementation identity, core-semantics version, and verified transcript | Local write/read never requires server                |
-| Replay                  | Stable local ID plus the same pinned identities, trusted initial definitions, and command/tick transcript                | Playback never requires server                        |
-| Preferences             | Versioned local record                                                                                                   | Defaults recover from corruption                      |
-| Derived catalog/cache   | Rebuildable                                                                                                              | May be cleared without losing authoritative user data |
-| Cloud/registry metadata | Remote cache with freshness state                                                                                        | Absence must not block local paths                    |
+| Data                  | Identity/consistency                                                                                               | Offline rule                                  |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
+| Installed archive     | Distinct logical `packageDigest` and exact-byte `archiveDigest`                                                    | Remains launchable while retained             |
+| Activation graph      | Atomic exact digest lock plus immutable approval tuple                                                             | Failed update preserves prior graph           |
+| Save                  | Stable local ID plus exact lock, approval/implementation identity, semantics version, and verified full transcript | Local write/read never requires server        |
+| Replay                | Stable local ID plus the same identities, trusted initial definitions, and verified command/tick transcript        | Playback never requires server                |
+| Pins                  | Exact save/replay references to every retained package/archive identity                                            | Deletion is blocked until reviewed explicitly |
+| Derived catalog/cache | Rebuildable from authoritative repository records                                                                  | May be repaired without losing user records   |
 
-Writes use staged records or transactions and become visible only after all required blobs and metadata commit. Migrations are versioned, resumable where practical, and preserve originals until successful completion. Storage quota handling reports estimated requirements and identifies safe-to-remove derived data before suggesting deletion of user-owned saves or replays.
+Writes and activation use transactions and become visible only after the complete record commits. Repository startup repairs interrupted or stale derived state. Quota failure, archive corruption, interrupted confirmation, invalid upgrade, and stale operations preserve the last exact active graph. Uninstall review lists the exact save/replay pins and prevents silent removal or substitution.
 
-A service worker or PWA cache, if introduced, caches the application shell and immutable assets. It is not the source of truth for installed package graphs or saves. Updates must not strand an active session: a newly downloaded shell becomes active at a deliberate reload boundary.
+The fixed service worker caches only the versioned build-generated application shell and immutable assets; CacheStorage is not the source of truth for installed packages, locks, saves, or replays. A clean install populates every generated asset, and an offline reload after explicit HTTP-cache clearing boots from that bounded cache.
 
-### Cloud coexistence
+### Optional cloud planning
 
-When cloud saves are accepted, local saves remain primary usable records. Synchronization maintains explicit local and remote revisions, detects conflicts, and never overwrites divergent progress solely by timestamp. Users can keep both, choose one, or inspect metadata. Signing out or losing connectivity does not delete local data. Server deletion and local deletion are separately confirmed operations.
+Cloud saves do not exist and are not accepted, scheduled, implemented, or required. Detailed account and cloud behavior belongs only to the [optional G9 plan](./roadmap-future.md#g9--optional-cloud-and-authoritative-multiplayer).
 
 ## Observability and developer tools
 
@@ -339,115 +342,26 @@ Default logs avoid archive contents, save contents, auth tokens, raw user paths,
 
 Tools issue the same validated commands as normal product paths. They do not mutate core internals, RNG, or state objects directly. Debug overlays belong to the adapter and never enter saves or hashes.
 
-## Exact backend trigger
+## Optional remote platform planning
 
-`apps/platform-server` must not be created merely for architectural symmetry, core execution, local package import, the offline library, local saves, or local replays. Add the Elysia app only when at least one of these remote capabilities is accepted into a delivery gate with named requirements and an end-to-end owner:
-
-1. **Package registry or publishing:** remote discovery, immutable archive distribution, publisher identity, moderation, or revocation.
-2. **Accounts and cloud saves:** authenticated cross-device persistence and explicit conflict handling.
-3. **Replay sharing:** durable uploaded replay objects, access policy, and share links.
-4. **Authoritative multiplayer:** server-owned sessions that validate commands and advance approved deterministic rules.
-
-“May need a backend later,” telemetry alone, or a desire to share types is not a trigger. The accepted capability must define data retention, authentication/authorization, abuse controls, availability expectations, deletion/export behavior, and its offline degradation path before implementation starts.
-
-## Planned Elysia server architecture
-
-When triggered, the optional server becomes another Bun workspace app:
-
-```text
-apps/platform-server/
-  src/
-    app.ts                 # Side-effect-free Elysia composition; exports app and type
-    index.ts               # Executable process entry; config, listen, shutdown
-    runtime/               # Lifecycle-owned DB, object store, clocks, workers, shutdown
-    modules/
-      health/              # Readiness/liveness only
-      registry/            # Deferred package metadata/publishing/download policy
-      auth/                # Added only with an account-requiring capability
-      cloud-saves/         # Deferred revision and conflict APIs
-      replays/             # Deferred upload/share/access policy
-      multiplayer/         # Deferred authoritative session transport/runtime
-```
-
-This is a planned organization, not an existing app.
-
-### Composition and lifecycle
-
-- `app.ts` constructs the Elysia route tree without listening, opening databases, starting timers, or spawning workers. Tests and type consumers can import it without process side effects.
-- `index.ts` validates environment/configuration, creates runtime resources, composes the app, starts listening, and coordinates signal-driven graceful shutdown.
-- `runtime/` owns PostgreSQL pools, optional object-storage clients, session supervisors, background jobs, and disposal. Resources are created once per process and injected explicitly.
-- `modules/` are feature slices containing routes, request/response schemas, authorization policy, and services. A module does not reach into another module's tables or runtime objects without an explicit service contract.
-- PostgreSQL holds metadata and canonical records when required. Object storage holds immutable archives or large replay objects only when requirements justify it. Redis is not added by default.
-
-### Eden contract
-
-The server exports its composed app type from the side-effect-free composition, conventionally `export type App = typeof app`. `apps/platform-web` may use Eden Treaty as a type-safe client through a type-only workspace dependency or generated contract path that cannot execute server startup code in the browser bundle.
-
-The Eden type describes transport endpoints; it is not a shared domain model dumping ground. Durable schemas and deterministic framework contracts remain in appropriately owned `@meshwork/*` packages only after a real second consumer proves extraction. Every server boundary still performs runtime validation and authorization; TypeScript inference is not input validation. Network failures and version skew must map to explicit platform errors, and local features must not require construction of an Eden client.
-
-## Remote module responsibilities
-
-### Registry and publishing
-
-The registry owns searchable metadata, immutable archive-digest records, publisher identity, publication state, review/revocation facts, and authorized upload/download policy. Archive bytes may live in object storage behind digest verification. The web app downloads to staging and runs the same local validation and atomic activation pipeline as a file import. Registry approval does not bypass local policy.
-
-### Accounts and cloud saves
-
-The account module authenticates principals and sessions. Cloud saves store encrypted-transport canonical revisions, exact package locks, rules approval/implementation identities, `coreSemanticsVersion`, ownership, conflict ancestry, quotas, and deletion/export state. The server does not turn cloud availability into a prerequisite for local saving or resuming, and stored client checkpoints never become authoritative multiplayer state.
-
-### Replay sharing
-
-The replay module validates metadata, size, referenced identities, ownership/visibility, and immutable content digest before publishing a share reference. Playback remains a client/core operation for supported exact rules. Public ingestion needs abuse controls and must not execute package-provided code.
-
-### Authoritative multiplayer
-
-The multiplayer module owns matchmaking/session admission if required, immutable approved rules tuple and exact `implementationDigest` selection, authoritative core instances, command sequencing, logical ticks, reconnect windows, server-produced snapshots/deltas, and result records. Clients send intents/commands, never authoritative state. The server rejects commands that fail schema, identity, sequence, permission, timing, or core validation and never imports a client save, checkpoint, replay snapshot, or hash as session state.
-
-The server runs only reviewed, deployed static rules implementations selected by `{rulesPackageDigest, rulesContract, apiVersion, coreSemanticsVersion}` through an immutable approval record containing the exact `implementationDigest` and accepted schemas. It does not download and execute arbitrary registry code. Hostile clients are trust tier five: client simulation may predict presentation, but cannot commit outcomes.
-Before the server may execute a ruleset, that reviewed browser-free implementation is moved from app-local ownership into one runtime-neutral first-party rules workspace consumed by both `platform-web` and `platform-server`. The move is a clean cutover: both hosts resolve the same approval tuple, schemas, and `implementationDigest`; neither host keeps a private copy, and the shared rules package imports no Vue, PixiJS, Elysia, transport, storage, clock, or ambient authority. Server-side authoritative multiplayer is blocked until this migration and cross-host replay proof pass.
-
-## Authoritative server boundary
-
-For multiplayer, authority ends at deterministic server state and its signed or authenticated session messages:
-
-- **Server authoritative:** session membership, chosen exact rules/core semantics, initial seed, accepted command order, logical tick order, state transitions, domain outcomes, and final result.
-- **Client-owned presentation:** local input capture, prediction, interpolation, animation, audio, camera, orthographic/isometric projection, resource skin, and latency display.
-- **Client proposals:** commands tagged with session/player identity and sequence information. They are untrusted until accepted.
-- **Reconciliation:** server snapshots or hashes confirm authoritative progress. A client discards or reapplies prediction from the last confirmed point without asking the server to accept client state.
-- **Reconnect:** the server supplies a confirmed snapshot and subsequent ordered events/commands under a bounded retention policy. A local replay of the confirmed stream must converge to the same hash.
-
-Wall clocks may enforce server transport/session policy, such as deadlines, but rules advance through explicit accepted commands and logical ticks. Pixi animation completion can never acknowledge or gate an authoritative transition.
-
-## Deployment evolution
-
-### Stage 0: static local-first web app
-
-Deploy `apps/platform-web` as static assets or a PWA-capable shell. All packages, saves, and replays are local. There is no server configuration, account prompt, or required network dependency. This is the default through the minimum offline platform gate.
-
-### Stage 1: one remote HTTP capability
-
-After an exact backend trigger is accepted, deploy `apps/platform-server` as a separate Bun/Elysia process. Keep web and server independently deployable. Configure the remote base URL as an optional capability, use same-origin routing where operationally convenient, and preserve a fully functional offline/local mode when it is absent.
-
-### Stage 2: durable remote storage
-
-Add managed PostgreSQL only for the accepted capability's canonical metadata/records. Add object storage only for immutable archives or large replay payloads that require it. Apply migrations as an explicit deployment step, expose readiness distinct from liveness, back up canonical data, and verify restore procedures. Do not introduce Redis without a measured coordination or performance requirement.
-
-### Stage 3: authoritative sessions
-
-Deploy multiplayer session runtimes with bounded resource ownership, graceful draining, reconnect policy, deterministic build/ruleset pinning, and region/capacity observability. Horizontal scaling requires explicit session routing or placement; stateless HTTP assumptions must not split one authoritative session across workers. Protocol and deployment versions reject incompatible clients clearly.
-
-At every stage, static/offline product paths remain independently operable, remote modules are capability-gated, and a server outage degrades only the remote features that justified the server.
+No backend, registry, account, cloud-save, replay-sharing, or authoritative-multiplayer product surface exists or is scheduled. Detailed G8 registry planning lives only in the [optional G8 roadmap](./roadmap-future.md#g8--optional-registry-and-restricted-runtime); detailed G9 cloud and authoritative-multiplayer planning lives only in the [optional G9 roadmap](./roadmap-future.md#g9--optional-cloud-and-authoritative-multiplayer). The current G7 platform remains local-first and independently operable without a server.
 
 ## Platform acceptance invariants
 
-The platform design is satisfied only when implementation evidence demonstrates that:
+The closed G0–G6 product has direct evidence across the library, records, and five play routes. Prior G3–G5 evidence remains in force. G6 lifecycle proof covers aggregate grounded-lock/scheduler payload validation, atomic host takeover, cross-tab record ownership, complete activation rollback equality, and post-commit abort compensation. G6 browser proof opened all five routes with one canvas and no errors; Capsule keyboard, gamepad, and labeled controls, Plain/Contrast v4 switching, replay, exact save reopen, offline launch, and offline save all worked without changing authority. Capsule full, accelerated, skipped, and immediate presentation converged on the same authoritative result. The responsive game grid rendered at 5/3/2/1 columns, and axe 4.12.1 reported zero WCAG A/AA violations; one overlap contrast check was indeterminate rather than a reported violation.
 
-- framework packages expose deterministic APIs without product policy, Vue, Quasar, Pixi, DOM, Elysia, or storage dependencies;
-- `apps/platform-web` owns installation, trust, caching, saves/replays, routes, error UX, and renderer composition;
+The final G6 clean-check evidence is boundary 22 tests/51 expectations, digest 6/7, core 92/3,689, web 617/5,936, and a passing production build. Capsule's golden snapshot is `2f30a3fd5c03bb61f9ed6e80a440355a68f12c4e2e6c7020967dc23928d978e7`, transcript is `fee1984d5dc9eb6efe7fed7841336094905dd1ed08787826d47b4653d27c707f`, revision hash is `667940e12949c463452c08de59632541f5356d498d4560dec5ab814ef9df715d`, and authoritative-facts hash is `cae08629b9c40a64889db544dd92bf2c6e138025e1112ab05ee8ba6a3406a64b`. G6 added no primitive or core semantic change; the frozen 19-file core tree is `cac2118112a6c30a18f94637828f7e5ed03d90f4610286159dd1787cce9ce204`.
+
+G7 added the supported `@meshwork/package-format@0.1.0` mechanics without changing platform behavior or ownership. The unchanged platform installed exact `@fixture/rules-only-game@0.2.0`, selected the bundled approved Disk implementation, produced lock digest `sha256:4a53e2b90e17f1849778500ca288d6af69f7b0819a25f7a9f063059138c81d75`, rendered one canvas without browser errors, and accepted revision 0→1. Offline reload retained exact identity and one canvas while an uncached fetch failed. Final G7 counts were boundary 25/66, rules digest 6/7, package-format 74/251, core 92/3,689, and web 566/5,748; all five routes rendered one canvas without browser errors and the production build passed.
+
+The remaining acceptance invariants are:
+
+- `@meshwork/core` and `@meshwork/package-format` expose runtime-neutral APIs without product policy, Vue, Quasar, Pixi, DOM, Elysia, or storage dependencies;
+- `apps/platform-web` owns discovery, installation, trust, approvals, locks, activation, caching, saves/replays, routes, error UX, and renderer composition;
 - Pinia holds serializable product projections, not core or Pixi internals;
-- `GameHost` creates and disposes exactly one owned session/canvas generation across success, failure, retry, and navigation;
-- the same authoritative scenario hash survives resource-pack changes, render-cadence changes, and orthographic/isometric projection changes;
-- installed packages, local saves, and local replay playback work with the server absent or unreachable;
-- invalid installation leaves the previous active graph intact and gives a specific recovery action;
-- Elysia remains absent until an exact remote trigger is accepted, and documentation labels its app/modules as planned until implemented;
+- resource-pack changes preserve the authoritative simulation identity;
+- installed packages, local saves, and replay playback work with no server;
+- invalid installation preserves the previous exact active graph and supplies a specific recovery action;
+- supported format mechanics remain 0.x; ruleset-sdk, adapter-pixi, and test-kit remain unextracted;
+- Elysia and all G8/G9 remote capabilities remain optional and uncommitted;
 - authoritative multiplayer, if added, accepts client commands rather than client state and runs only the exact static implementation and schemas selected by an approved immutable rules tuple.
