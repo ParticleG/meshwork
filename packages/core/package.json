@@ -1,0 +1,25 @@
+{
+  "name": "@meshwork/core",
+  "version": "0.0.1",
+  "private": false,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./json": "./src/json.ts",
+    "./grid": "./src/grid.ts",
+    "./hash": "./src/hash.ts",
+    "./rng": "./src/rng.ts",
+    "./scheduler": "./src/scheduler.ts",
+    "./simulation": "./src/simulation.ts",
+    "./topology": "./src/topology.ts"
+  },
+  "scripts": {
+    "lint:check": "oxfmt --check . && oxlint .",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck:test": "tsc --noEmit -p test/tsconfig.json",
+    "test": "bun test",
+    "check": "bun run lint:check && bun run typecheck && bun run typecheck:test && bun test"
+  },
+  "dependencies": {}
+}
