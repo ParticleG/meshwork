@@ -1,0 +1,39 @@
+{
+  "name": "@meshwork/package-format",
+  "version": "0.1.0",
+  "description": "Unstable 0.x .nmesh v1 validation and deterministic authoring",
+  "license": "MIT",
+  "bin": {
+    "meshwork-nmesh": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsup --config tsup.config.ts && tsup --config tsup.cli.config.ts",
+    "check": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json && bun test"
+  },
+  "dependencies": {
+    "fflate": "0.8.2"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.3.14",
+    "@types/node": "^22.19.11",
+    "tsup": "8.5.0",
+    "typescript": "^6.0.0"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "packageManager": "bun@1.3.14"
+}
