@@ -1,38 +1,46 @@
-# Quasar App (meshwork)
+# Meshwork
 
-## Install the dependencies
+Meshwork is a Bun workspace containing the Quasar web platform and the browser-free deterministic core established in G0.
 
-```bash
-pnpm install
-# or: yarn/npm/bun install
-```
+## Workspace layout
 
-### Start the app in development mode (HMR, error reporting, etc.)
+- `apps/platform-web`: the Quasar composition root
+- `packages/core`: the browser-free `@meshwork/core` package
 
-```bash
-quasar dev
-```
+## Requirements
 
-### Format & Lint the files
+Use Bun 1.3.14. Bun is the only supported package manager for this workspace.
+
+## Install
 
 ```bash
-pnpm run lint
-# or: yarn/npm/bun run lint
+bun install
 ```
 
-...or just check formatting & linting:
+## Develop the web platform
 
 ```bash
-pnpm run lint:check
-# or: yarn/npm/bun run lint:check
+bun run dev
 ```
 
-### Build the app for production
+## Build the web platform
 
 ```bash
-quasar build
+bun run build
 ```
 
-### Customize the configuration
+## Check workspace boundaries and packages
 
-See [Configuring quasar.config.js](https://v2.quasar.dev/quasar-cli-vite/quasar-config-file).
+```bash
+bun run check
+```
+
+The aggregate check runs the workspace-boundary tests and checker, then the core and web workspace checks in deterministic order.
+
+## Reproduce a frozen install and check
+
+```bash
+bun run clean-check
+```
+
+This installs from `bun.lock` with `--frozen-lockfile` before running the aggregate check.

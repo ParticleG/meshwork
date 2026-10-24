@@ -2,48 +2,27 @@
   "name": "meshwork",
   "version": "0.0.1",
   "private": true,
-  "description": "A Quasar Project",
-  "keywords": [
-    "quasar",
-    "quasar-app",
-    "quasar-app-vite",
-    "quasar-cli",
-    "vite",
-    "vue",
-    "vuejs"
+  "workspaces": [
+    "apps/platform-web",
+    "packages/core",
+    "packages/package-format"
   ],
-  "author": "ParticleG <particle_g@outlook.com>",
   "type": "module",
   "scripts": {
-    "lint": "oxfmt && oxlint --fix",
-    "lint:check": "oxfmt --check && oxlint",
-    "dev": "quasar dev",
-    "build": "quasar build",
-    "typecheck": "vue-tsc --noEmit",
-    "postinstall": "quasar prepare --silent"
-  },
-  "dependencies": {
-    "@quasar/extras": "^2.0.3",
-    "pinia": "^4.0.2",
-    "quasar": "^2.24.0",
-    "vue": "^3.5.22",
-    "vue-i18n": "^11.3.0",
-    "vue-router": "^5.0.6"
+    "dev": "bun run --cwd packages/package-format build && bun run --cwd apps/platform-web dev",
+    "build": "bun run --cwd packages/package-format build && bun run --cwd apps/platform-web build",
+    "check:boundaries": "bun test scripts/check-workspace-boundaries.test.ts && bun scripts/check-workspace-boundaries.ts",
+    "check:rules": "bun test scripts/verify-ruleset-digests.test.ts && bun scripts/verify-ruleset-digests.ts",
+    "check": "bun run check:boundaries && bun run check:rules && bun run --cwd packages/core check && bun run --cwd packages/package-format check && bun run --cwd apps/platform-web check",
+    "clean-check": "bun install --frozen-lockfile && bun run check"
   },
   "devDependencies": {
-    "@intlify/unplugin-vue-i18n": "^11.0.0",
-    "@quasar/app-vite": "^3.5.0",
+    "@types/bun": "^1.3.14",
     "@types/node": "^22.19.11",
-    "autoprefixer": "^10.4.27",
     "oxfmt": "^0.x",
     "oxlint": "^1.x",
     "oxlint-tsgolint": "^7.0.2001",
-    "postcss": "^8.5.8",
-    "typescript": "^6.0.0",
-    "vue-tsc": "^3.3.3"
+    "typescript": "^6.0.0"
   },
-  "engines": {
-    "node": ">= 26 || ^24 || ^22.12"
-  },
-  "productName": "Quasar App"
+  "packageManager": "bun@1.3.14"
 }

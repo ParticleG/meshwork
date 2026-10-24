@@ -5,10 +5,10 @@ node_modules
 # .env files
 .env*
 
-# Quasar core related directories
+# Build outputs and Quasar generated files
 .quasar
-/dist
-/quasar.config.*.temporary.compiled*
+dist/
+quasar.config.*.temporary.compiled*
 
 # Cordova related directories and files
 /src-cordova/node_modules

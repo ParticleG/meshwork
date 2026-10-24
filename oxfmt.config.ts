@@ -5,12 +5,12 @@ export default defineConfig({
 
   ignorePatterns: [
     "**/node_modules/",
-    "dist/",
-    "quasar.config.*.temporary.compiled*",
-    ".quasar/",
-    "src-cordova/",
-    "src-capacitor/",
-    "src/router/typed-router.d.ts"
+    "**/dist/",
+    "**/quasar.config.*.temporary.compiled*",
+    "**/.quasar/",
+    "**/src-cordova/",
+    "**/src-capacitor/",
+    "**/src/router/typed-router.d.ts"
   ],
 
   printWidth: 80,
