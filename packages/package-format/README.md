@@ -95,6 +95,9 @@ stderr with a nonzero exit code. The CLI requires Node.js 22.12 or later.
 
 ## Build and distribution
 
+The declaration build uses TypeScript 5.9 because `tsup` 8 injects a `baseUrl`
+that TypeScript 6 rejects. This pin is local to the package-format workspace.
+
 Run these commands from the repository root:
 
 ```sh
