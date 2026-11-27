@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@meshwork/falling-rotation-centers": [
+        "../falling-rotation-centers/src/main.ts"
+      ],
+      "@meshwork/falling-srs-kicks": ["../falling-srs-kicks/src/main.ts"],
+      "@meshwork/falling-preview": ["../falling-preview/src/main.ts"],
+      "@meshwork/hold": ["../falling-hold/src/main.ts"]
+    }
+  },
+  "include": ["src", "test"]
+}

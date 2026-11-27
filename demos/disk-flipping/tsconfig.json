@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "resolveJsonModule": true,
+    "paths": {
+      "@meshwork/rules-disk-flipping": ["../disk-rules/src/main.ts"],
+      "@meshwork/disk-flipping-assets": ["../disk-assets/data.json"],
+      "@meshwork/template-board-controls": [
+        "../disk-board-template/src/main.ts"
+      ]
+    }
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts", "../disk-rules/test/**/*.ts"]
+}

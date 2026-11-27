@@ -1,0 +1,29 @@
+{
+  "palettes": {
+    "plain": {
+      "board": "#477a55",
+      "dark": "#263238",
+      "light": "#f4f1e8",
+      "legal": "#a8c7ae"
+    },
+    "contrast": {
+      "board": "#005a46",
+      "dark": "#000000",
+      "light": "#ffffff",
+      "legal": "#ffe600"
+    }
+  },
+  "passPractice": {
+    "title": "Forced-pass practice",
+    "rows": [
+      ".LDDDDDD",
+      "DDDDDDDD",
+      ".LDDDDDD",
+      "DDDDDDDD",
+      "DDDDDDDD",
+      "DDDDDDDD",
+      "DDDDDDDD",
+      "DDDDDDDD"
+    ]
+  }
+}

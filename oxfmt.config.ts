@@ -6,6 +6,7 @@ export default defineConfig({
   ignorePatterns: [
     "**/node_modules/",
     "**/dist/",
+    "**/public/assets/catalog/",
     "**/quasar.config.*.temporary.compiled*",
     "**/.quasar/",
     "**/src-cordova/",

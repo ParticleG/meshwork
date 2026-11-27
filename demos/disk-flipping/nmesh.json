@@ -1,0 +1,24 @@
+{
+  "formatVersion": 2,
+  "package": {
+    "id": "@meshwork/game-disk-flipping",
+    "version": "2.0.0",
+    "kind": "application",
+    "title": "Disk Flipping"
+  },
+  "entry": "main.js",
+  "dependencies": {
+    "@meshwork/rules-disk-flipping": {
+      "id": "@meshwork/rules-disk-flipping",
+      "version": "2.0.0"
+    },
+    "@meshwork/disk-flipping-assets": {
+      "id": "@meshwork/disk-flipping-assets",
+      "version": "2.0.0"
+    },
+    "@meshwork/template-board-controls": {
+      "id": "@meshwork/template-board-controls",
+      "version": "2.0.0"
+    }
+  }
+}

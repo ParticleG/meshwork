@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "resolveJsonModule": true,
+    "paths": {
+      "@meshwork/match-three-rules": ["../match-three-rules/src/main.ts"],
+      "@meshwork/match-three-assets": ["../match-three-assets/data.json"]
+    }
+  },
+  "include": [
+    "src/**/*.ts",
+    "test/**/*.ts",
+    "../match-three-rules/test/**/*.ts"
+  ]
+}

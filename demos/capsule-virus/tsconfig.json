@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "resolveJsonModule": true,
+    "paths": {
+      "@meshwork/capsule-virus-rules": ["../capsule-virus-rules/src/main.ts"],
+      "@meshwork/capsule-virus-assets": ["../capsule-virus-assets/data.json"]
+    }
+  },
+  "include": [
+    "src/**/*.ts",
+    "test/**/*.ts",
+    "../capsule-virus-rules/test/**/*.ts"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "resolveJsonModule": true,
+    "paths": {
+      "@meshwork/rules-micro-tactics": ["../micro-rules/src/main.ts"],
+      "@meshwork/micro-tactics-assets": ["../micro-assets/data.json"],
+      "@meshwork/template-board-controls": [
+        "../disk-board-template/src/main.ts"
+      ]
+    }
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts", "../micro-rules/test/**/*.ts"]
+}

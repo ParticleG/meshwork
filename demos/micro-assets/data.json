@@ -1,0 +1,136 @@
+{
+  "palettes": {
+    "plain": {
+      "plain": "#607d58",
+      "rough": "#8a7048",
+      "wall": "#38424a",
+      "alpha": "#4ea5b9",
+      "beta": "#c78945",
+      "selection": "#f5cf45",
+      "movement": "#69d66f",
+      "attack": "#ef6461",
+      "link": "#526170"
+    },
+    "contrast": {
+      "plain": "#005a46",
+      "rough": "#8a4f00",
+      "wall": "#333333",
+      "alpha": "#00ffff",
+      "beta": "#ff7a00",
+      "selection": "#ffff00",
+      "movement": "#00ff66",
+      "attack": "#ff0033",
+      "link": "#ffffff"
+    }
+  },
+  "effects": [
+    { "id": "barrage", "range": 1, "area": 1, "damage": [1, 2] },
+    { "id": "strike", "range": 4, "area": 0, "damage": [2] }
+  ],
+  "scenarios": {
+    "hex": {
+      "title": "Hex skirmish",
+      "radius": 2,
+      "rough": ["hex:-1,0", "hex:0,-1"],
+      "units": [
+        {
+          "id": "alpha-scout",
+          "playerId": "alpha",
+          "locationId": "hex:-2,0",
+          "maxHp": 5,
+          "movement": 4,
+          "effectIds": ["strike"]
+        },
+        {
+          "id": "beta-guard",
+          "playerId": "beta",
+          "locationId": "hex:2,0",
+          "maxHp": 5,
+          "movement": 3,
+          "effectIds": ["strike"]
+        }
+      ]
+    },
+    "square": {
+      "title": "Square crossroads",
+      "width": 4,
+      "height": 3,
+      "rough": ["square:1,1"],
+      "walls": ["square:2,1"],
+      "units": [
+        {
+          "id": "alpha-square",
+          "playerId": "alpha",
+          "locationId": "square:0,1",
+          "maxHp": 4,
+          "movement": 4,
+          "effectIds": ["strike"]
+        },
+        {
+          "id": "beta-square",
+          "playerId": "beta",
+          "locationId": "square:3,1",
+          "maxHp": 4,
+          "movement": 4,
+          "effectIds": ["strike"]
+        }
+      ]
+    },
+    "graph": {
+      "title": "Graph barrage",
+      "nodes": [
+        { "id": "a-origin", "edges": [{ "to": "b-center", "cost": 1 }] },
+        {
+          "id": "b-center",
+          "edges": [
+            { "to": "a-origin", "cost": 1 },
+            { "to": "c-east", "cost": 1 },
+            { "to": "d-west", "cost": 1 }
+          ]
+        },
+        { "id": "c-east", "edges": [{ "to": "b-center", "cost": 1 }] },
+        { "id": "d-west", "edges": [{ "to": "b-center", "cost": 1 }] }
+      ],
+      "positions": [
+        { "id": "a-origin", "x": 2, "y": 0 },
+        { "id": "b-center", "x": 2, "y": 2 },
+        { "id": "c-east", "x": 4, "y": 2 },
+        { "id": "d-west", "x": 0, "y": 2 }
+      ],
+      "units": [
+        {
+          "id": "alpha-caster",
+          "playerId": "alpha",
+          "locationId": "a-origin",
+          "maxHp": 5,
+          "movement": 1,
+          "effectIds": ["barrage", "strike"]
+        },
+        {
+          "id": "beta-center",
+          "playerId": "beta",
+          "locationId": "b-center",
+          "maxHp": 3,
+          "movement": 1,
+          "effectIds": ["barrage"]
+        },
+        {
+          "id": "beta-east",
+          "playerId": "beta",
+          "locationId": "c-east",
+          "maxHp": 3,
+          "movement": 1,
+          "effectIds": ["barrage"]
+        },
+        {
+          "id": "beta-west",
+          "playerId": "beta",
+          "locationId": "d-west",
+          "maxHp": 3,
+          "movement": 1,
+          "effectIds": ["barrage"]
+        }
+      ]
+    }
+  }
+}

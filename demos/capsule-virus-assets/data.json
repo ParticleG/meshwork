@@ -1,0 +1,10 @@
+{
+  "pieces": {
+    "red": { "color": "#c95c5c", "glyph": "−" },
+    "yellow": { "color": "#d5bd4c", "glyph": "●" },
+    "blue": { "color": "#5688b8", "glyph": "✚" }
+  },
+  "virus": "✹",
+  "links": { "left": "←", "right": "→", "up": "↑", "down": "↓" },
+  "clear": "#ffffff"
+}

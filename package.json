@@ -9,14 +9,16 @@
   ],
   "type": "module",
   "scripts": {
-    "dev": "bun run --cwd packages/package-format build && bun run --cwd apps/platform-web dev",
-    "build": "bun run --cwd packages/package-format build && bun run --cwd apps/platform-web build",
-    "check:boundaries": "bun test scripts/check-workspace-boundaries.test.ts && bun scripts/check-workspace-boundaries.ts",
-    "check:rules": "bun test scripts/verify-ruleset-digests.test.ts && bun scripts/verify-ruleset-digests.ts",
-    "check": "bun run check:boundaries && bun run check:rules && bun run --cwd packages/core check && bun run --cwd packages/package-format check && bun run --cwd apps/platform-web check",
+    "dev": "bun run demos:pack && bun run --cwd apps/platform-web dev",
+    "demos:pack": "bun run --cwd packages/package-format build && bun scripts/pack-demos.ts",
+    "build": "bun run demos:pack && bun run --cwd apps/platform-web build",
+    "check": "bun run --cwd packages/core check && bun run --cwd packages/package-format check && bun run --cwd packages/package-format build && bun run check:demos && bun run --cwd apps/platform-web check",
+    "check:demos": "tsc --noEmit && bun scripts/check-demos.ts && bun test demos && bun scripts/check-package-boundary.ts",
     "clean-check": "bun install --frozen-lockfile && bun run check"
   },
   "devDependencies": {
+    "@meshwork/core": "workspace:*",
+    "@meshwork/package-format": "workspace:*",
     "@types/bun": "^1.3.14",
     "@types/node": "^22.19.11",
     "oxfmt": "^0.x",

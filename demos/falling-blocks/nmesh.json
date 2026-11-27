@@ -1,0 +1,28 @@
+{
+  "formatVersion": 2,
+  "package": {
+    "id": "@meshwork/game-falling-blocks",
+    "version": "2.0.0",
+    "kind": "application",
+    "title": "Falling Blocks"
+  },
+  "entry": "main.js",
+  "dependencies": {
+    "@meshwork/falling-rotation-centers": {
+      "id": "@meshwork/falling-rotation-centers",
+      "version": "1.0.0"
+    },
+    "@meshwork/falling-srs-kicks": {
+      "id": "@meshwork/falling-srs-kicks",
+      "version": "1.0.0"
+    },
+    "@meshwork/falling-preview": {
+      "id": "@meshwork/falling-preview",
+      "version": "1.0.0"
+    },
+    "@meshwork/hold": {
+      "id": "@meshwork/falling-hold",
+      "version": "1.0.0"
+    }
+  }
+}

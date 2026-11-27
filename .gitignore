@@ -8,6 +8,7 @@ node_modules
 # Build outputs and Quasar generated files
 .quasar
 dist/
+/apps/platform-web/public/assets/catalog/
 quasar.config.*.temporary.compiled*
 
 # Cordova related directories and files

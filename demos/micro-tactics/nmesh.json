@@ -1,0 +1,24 @@
+{
+  "formatVersion": 2,
+  "package": {
+    "id": "@meshwork/game-micro-tactics",
+    "version": "2.0.0",
+    "kind": "application",
+    "title": "Micro Tactics"
+  },
+  "entry": "main.js",
+  "dependencies": {
+    "@meshwork/rules-micro-tactics": {
+      "id": "@meshwork/rules-micro-tactics",
+      "version": "2.0.0"
+    },
+    "@meshwork/micro-tactics-assets": {
+      "id": "@meshwork/micro-tactics-assets",
+      "version": "2.0.0"
+    },
+    "@meshwork/template-board-controls": {
+      "id": "@meshwork/template-board-controls",
+      "version": "2.0.0"
+    }
+  }
+}

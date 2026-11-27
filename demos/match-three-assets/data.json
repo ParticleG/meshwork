@@ -1,0 +1,11 @@
+{
+  "pieces": {
+    "red": { "color": "#c95c5c", "glyph": "●" },
+    "orange": { "color": "#d98b4b", "glyph": "■" },
+    "yellow": { "color": "#d5bd4c", "glyph": "★" },
+    "green": { "color": "#5fa66d", "glyph": "▲" },
+    "blue": { "color": "#5688b8", "glyph": "◆" },
+    "purple": { "color": "#8a68a6", "glyph": "✚" }
+  },
+  "selection": "#f4d35e"
+}

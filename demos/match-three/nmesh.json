@@ -1,0 +1,20 @@
+{
+  "formatVersion": 2,
+  "package": {
+    "id": "@meshwork/match-three",
+    "version": "2.0.0",
+    "kind": "application",
+    "title": "Match Three"
+  },
+  "entry": "main.js",
+  "dependencies": {
+    "@meshwork/match-three-rules": {
+      "id": "@meshwork/match-three-rules",
+      "version": "2.0.0"
+    },
+    "@meshwork/match-three-assets": {
+      "id": "@meshwork/match-three-assets",
+      "version": "2.0.0"
+    }
+  }
+}

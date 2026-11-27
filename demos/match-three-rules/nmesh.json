@@ -1,0 +1,11 @@
+{
+  "formatVersion": 2,
+  "package": {
+    "id": "@meshwork/match-three-rules",
+    "version": "2.0.0",
+    "kind": "lib",
+    "title": "Match Three Rules"
+  },
+  "entry": "main.js",
+  "dependencies": {}
+}
