@@ -1,4 +1,4 @@
-import { inflateSync } from "fflate";
+import { deflateSync, inflateSync } from "fflate";
 
 export const ZIP_LIMITS = Object.freeze({
   entries: 256,
@@ -213,7 +213,7 @@ const LENGTH_BASE = Object.freeze([
 ]);
 const LENGTH_EXTRA = Object.freeze([
   0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5,
-  5, 0
+  5, 5, 0
 ]);
 const DISTANCE_BASE = Object.freeze([
   1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769,
@@ -507,32 +507,37 @@ function put16(view: DataView, offset: number, value: number): void {
 function put32(view: DataView, offset: number, value: number): void {
   view.setUint32(offset, value, true);
 }
-export function writeStoreZip(
+export function writeStrictZip(
   input: readonly { readonly path: string; readonly bytes: Uint8Array }[]
 ): Uint8Array {
   if (input.length < 1 || input.length > ZIP_LIMITS.entries)
     throw new RangeError("ZIP entry count is outside quota");
   const encoder = new TextEncoder();
-  const prepared = input.map(entry => {
-    const bytes = Uint8Array.from(entry.bytes);
+  let localSize = 0;
+  let centralSize = 0;
+  let uncompressedSize = 0;
+  const prepared = input.map(({ path, bytes }) => {
+    uncompressedSize += bytes.byteLength;
+    if (uncompressedSize > ZIP_LIMITS.uncompressedBytes)
+      throw new RangeError("deterministic archive exceeds uncompressed quota");
+    const name = encoder.encode(path);
+    const deflated = deflateSync(bytes, { level: 9 });
+    const store =
+      bytes.byteLength > deflated.byteLength * ZIP_LIMITS.expansionRatio;
+    const content = store ? bytes : deflated;
+    localSize += 30 + name.byteLength + content.byteLength;
+    centralSize += 46 + name.byteLength;
+    if (localSize + centralSize + 22 > ZIP_LIMITS.compressedBytes)
+      throw new RangeError("deterministic archive exceeds raw archive quota");
     return {
-      path: entry.path,
-      name: encoder.encode(entry.path),
-      bytes,
+      name,
+      content,
+      method: store ? 0 : 8,
+      uncompressed: bytes.byteLength,
       crc: crc32(bytes)
     };
   });
-  const localSize = prepared.reduce(
-    (sum, entry) => sum + 30 + entry.name.byteLength + entry.bytes.byteLength,
-    0
-  );
-  const centralSize = prepared.reduce(
-    (sum, entry) => sum + 46 + entry.name.byteLength,
-    0
-  );
   const total = localSize + centralSize + 22;
-  if (total > ZIP_LIMITS.compressedBytes)
-    throw new RangeError("deterministic archive exceeds raw archive quota");
   const output = new Uint8Array(total);
   const view = new DataView(output.buffer);
   let offset = 0;
@@ -542,15 +547,15 @@ export function writeStoreZip(
     put32(view, offset, 0x04034b50);
     put16(view, offset + 4, 20);
     put16(view, offset + 6, 0x0800);
-    put16(view, offset + 8, 0);
+    put16(view, offset + 8, entry.method);
     put32(view, offset + 10, 0x00210000);
     put32(view, offset + 14, entry.crc);
-    put32(view, offset + 18, entry.bytes.byteLength);
-    put32(view, offset + 22, entry.bytes.byteLength);
+    put32(view, offset + 18, entry.content.byteLength);
+    put32(view, offset + 22, entry.uncompressed);
     put16(view, offset + 26, entry.name.byteLength);
     output.set(entry.name, offset + 30);
-    output.set(entry.bytes, offset + 30 + entry.name.byteLength);
-    offset += 30 + entry.name.byteLength + entry.bytes.byteLength;
+    output.set(entry.content, offset + 30 + entry.name.byteLength);
+    offset += 30 + entry.name.byteLength + entry.content.byteLength;
   }
   const central = offset;
   prepared.forEach((entry, index) => {
@@ -558,11 +563,11 @@ export function writeStoreZip(
     put16(view, offset + 4, 0x0314);
     put16(view, offset + 6, 20);
     put16(view, offset + 8, 0x0800);
-    put16(view, offset + 10, 0);
+    put16(view, offset + 10, entry.method);
     put32(view, offset + 12, 0x00210000);
     put32(view, offset + 16, entry.crc);
-    put32(view, offset + 20, entry.bytes.byteLength);
-    put32(view, offset + 24, entry.bytes.byteLength);
+    put32(view, offset + 20, entry.content.byteLength);
+    put32(view, offset + 24, entry.uncompressed);
     put16(view, offset + 28, entry.name.byteLength);
     put32(view, offset + 38, 0x81a40000);
     put32(view, offset + 42, offsets[index]!);

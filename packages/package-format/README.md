@@ -1,24 +1,85 @@
 # @meshwork/package-format
 
-Strict `.nmesh` v1 validation and deterministic authoring for Meshwork.
+Strict `.nmesh` v2 validation, deterministic authoring, and exact dependency
+resolution for Meshwork. Library version `0.2.0` supports v2 only; v1 archives
+and author descriptors are rejected. The `0.x` API and CLI are unstable.
 
-The package is versioned `0.1.0`. All `0.x` APIs, diagnostics, CLI behavior, and generated archive bytes are explicitly unstable and may change without a deprecation period.
+## Author a package
+
+Place a strict JSON descriptor at `SOURCE_DIR/nmesh.json`, next to the
+already-built payload files:
+
+```json
+{
+  "formatVersion": 2,
+  "package": {
+    "id": "@example/board",
+    "version": "1.0.0",
+    "kind": "application",
+    "title": "Board"
+  },
+  "entry": "main.js",
+  "dependencies": {
+    "controls": { "id": "@example/controls", "version": "2.1.0" }
+  },
+  "permissions": {
+    "network": ["https://example.org"],
+    "userData": true
+  }
+}
+```
+
+`title` and `permissions` are optional. IDs use lowercase `@scope/name` and
+versions use exact `major.minor.patch` without ranges or prereleases. Each bare
+import specifier can refer to any exact package coordinate, including through
+an alias. Dependency declarations do not grant permissions.
+
+| Kind                             | Root entry               | Supplemental files       |
+| -------------------------------- | ------------------------ | ------------------------ |
+| `application`, `lib`, `template` | `main.js` or `main.wasm` | `.js`, `.wasm`, `.json`  |
+| `assets`                         | `data.json`              | `.json`, `.png`, `.webp` |
+
+Paths are normalized relative ASCII paths. The format validates JavaScript
+UTF-8, WebAssembly magic/version, strict JSON, and image signatures and
+dimensions; it does not compile or execute entries. Network permissions are
+exact canonical HTTPS origins, with HTTP allowed only for `localhost` and
+`127.0.0.1`. Origins can include a non-default port, but not a wildcard,
+credentials, a path, a trailing slash, a query, or a fragment. The network
+list is bounded to 32 unique origins of at most 512 UTF-8 bytes each.
+
+The ZIP contains a generated root `manifest.json` with an exhaustive `files`
+table recording byte lengths, media types, and SHA-256 digests. Do not supply
+that table or either descriptor as a payload file. The archive rejects
+unlisted content, duplicate and case-colliding paths, unsafe ZIP features,
+corruption, and entries exceeding its quotas. The raw archive limit is
+32 MiB; the uncompressed ZIP limit is 128 MiB with up to 255 payload files.
 
 ## API
 
-The only exported module is the package root. It provides:
+Use the ESM package root `@meshwork/package-format` in a browser or Node.js.
 
-- `validateNmeshManifest(value)` and the three `isNmesh*Manifest` type guards
-- `validateNmeshArchive(bytes, options)`
-- `packNmesh({ manifest, files })`
-- `computePackageDigest(manifest)`
-- `parseStrictJson(bytes, options)`
-- format, compatibility, digest-domain, and semantic quota constants
-- manifest, authoring, validation, packing, digest, and strict-JSON TypeScript types
+- `packNmesh({ manifest, files }): Promise<PackedNmesh>` takes an
+  `NmeshAuthorManifest` and a readonly record of payload paths to `Uint8Array`.
+  It returns `{ bytes, manifest, packageDigest, archiveDigest }`. Packing uses
+  a fixed ZIP timestamp and deterministic level-9 DEFLATE, falling back to
+  STORE when an entry would exceed the expansion-ratio limit.
+- `validateNmeshArchive(bytes, { signal }?): Promise<ValidatedNmeshPackage>`
+  validates an archive without loading code. The result has `manifest`,
+  `entries`, `payloads` (parsed JSON), `images` (metadata), `packageDigest`, and
+  `archiveDigest`. Reading an entry returns an independent byte snapshot.
+- `resolvePackages(root, installed): ValidatedNmeshPackage[]` resolves one
+  validated root against a readonly array of installed packages. It returns
+  each reachable package once in dependency-first order, visiting sibling
+  import specifiers lexically. Missing exact dependencies, cycles, and duplicate
+  installed coordinates fail. If the root coordinate is already installed,
+  both digests must match. Different versions of a package may coexist.
+- `validateNmeshManifest(value)`, `computePackageDigest(manifest)`, and
+  `parseStrictJson(bytes, options?)` expose validation and digest primitives.
 
-ZIP primitives, generic hashing, canonical serialization, image sniffers, and parser machinery are private and are not exported as subpaths. The root API is browser-safe; Node.js APIs are confined to the CLI.
-
-`packNmesh` derives file metadata, probes deterministic level-9 DEFLATE per entry, retains the historical level-9 bytes when they satisfy the archive expansion-ratio limit, and uses a deterministic level-0 entry only when required by that limit. It writes a fixed timestamp, validates the emitted bytes, and returns the immutable manifest, archive bytes, logical package digest, and exact archive digest.
+`packageDigest` identifies the normalized v2 manifest and payload digests;
+`archiveDigest` identifies exact ZIP bytes. An installer validates bytes and
+resolves the graph before committing packages, retaining both digests for each
+immutable exact coordinate. This library has no persistent install state.
 
 ## CLI
 
@@ -27,19 +88,24 @@ meshwork-nmesh pack SOURCE_DIR --output FILE.nmesh --json
 meshwork-nmesh validate FILE.nmesh --json
 ```
 
-`SOURCE_DIR/nmesh.json` is a strict author manifest. Package files are read within the declared manifest, media, file-count, and aggregate byte quotas before materialization. Symbolic-link roots, descriptors, or payloads and unsupported filesystem entries are rejected. `validate` likewise caps the archive before allocation. Successful JSON output includes `coordinate`, `kind`, `byteCount`, `packageDigest`, `archiveDigest`, and `outputPath`. Diagnostics are written to stderr and failures set a nonzero exit code.
+`pack` reads only bounded regular files and refuses symlinks and existing
+output files. Both commands report `coordinate`, `kind`, `byteCount`,
+`packageDigest`, `archiveDigest`, and `outputPath` as JSON. Errors go to
+stderr with a nonzero exit code. The CLI requires Node.js 22.12 or later.
 
-## Compatibility
+## Build and distribution
 
-| Package format | Platform API | Core semantics |
-| -------------- | ------------ | -------------- |
-| `.nmesh` v1    | 1 (`>=1 <2`) | 2              |
+Run these commands from the repository root:
 
-| Surface          | Runtime                   | Stability |
-| ---------------- | ------------------------- | --------- |
-| Package root API | ES2022 browser or Node.js | 0.x       |
-| `meshwork-nmesh` | Node.js 22.12 or later    | 0.x       |
+```sh
+bun run --cwd packages/package-format check
+bun run --cwd packages/package-format test
+bun run --cwd packages/package-format build
+bun run --cwd packages/package-format artifact
+```
 
-## Migration from experimental g7.1
-
-Replace the experimental `0.0.0-experimental.g7.1` tarball with `@meshwork/package-format@0.1.0` and import only from `@meshwork/package-format`. Remove imports of experimental or internal subpaths. Generic SHA-256, ZIP, image, and canonical helpers are no longer public; use `packNmesh`, `validateNmeshArchive`, and `computePackageDigest` for their format-specific operations. The supported CLI command name remains `meshwork-nmesh`.
+`artifact` builds and packs the public npm tarball. Install it in another
+project with `bun add /path/to/meshwork-package-format-0.2.0.tgz`. Only the
+root module, its declarations, the CLI and package metadata, README and license
+are distributed. Internal ZIP, image, serialization and hashing helpers are
+not exported.

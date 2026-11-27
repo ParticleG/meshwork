@@ -1,5 +1,11 @@
 import { deflateSync } from "fflate";
 import { sha256 as sha256Bytes } from "../src/sha256.js";
+import type {
+  NmeshAuthorManifest,
+  NmeshEntry,
+  NmeshMediaType,
+  NmeshPackageKind
+} from "../src/types.js";
 
 export interface FixtureEntry {
   readonly name: string;
@@ -122,39 +128,59 @@ export function zip(entries: readonly FixtureEntry[]): Uint8Array {
   return join([localBytes, centralBytes, end]);
 }
 
-export async function rulesArchive(
-  defaults: Uint8Array = encoder.encode('{"speed":1}'),
-  method: 0 | 8 = 0,
-  extraEntries: readonly FixtureEntry[] = []
-): Promise<Uint8Array> {
-  const digest = await sha256Bytes(defaults);
-  const manifest = encoder.encode(
-    JSON.stringify({
-      formatVersion: 1,
-      apiVersion: 1,
-      coreSemanticsVersion: 2,
-      package: { id: "@meshwork/test-rules", version: "1.0.0", kind: "rules" },
-      compatibility: { platformApi: ">=1 <2", coreSemantics: [2] },
-      dependencies: [],
-      files: {
-        "rules/defaults.json": {
-          sha256: digest,
-          bytes: defaults.byteLength,
-          mediaType: "application/json"
-        }
-      },
-      rules: {
-        contract: "@meshwork/test-rules/v1",
-        topologies: ["square"],
-        defaults: "rules/defaults.json"
+export const wasmHeader = Uint8Array.of(0x00, 0x61, 0x73, 0x6d, 1, 0, 0, 0);
+
+export function packageDescriptor(
+  kind: NmeshPackageKind = "assets",
+  entry: NmeshEntry = kind === "assets" ? "data.json" : "main.js"
+): NmeshAuthorManifest {
+  return {
+    formatVersion: 2,
+    package: { id: `@fixture/${kind}`, version: "1.0.0", kind },
+    entry,
+    dependencies: {}
+  };
+}
+
+export interface PayloadEntry extends FixtureEntry {
+  readonly mediaType: NmeshMediaType;
+}
+
+export function fixtureArchive(
+  descriptor: NmeshAuthorManifest,
+  payloads: readonly PayloadEntry[],
+  extraEntries: readonly FixtureEntry[] = [],
+  manifestMethod: 0 | 8 = 0
+): Uint8Array {
+  const files = Object.fromEntries(
+    payloads.map(file => [
+      file.name,
+      {
+        sha256: sha256Bytes(file.bytes),
+        bytes: file.bytes.byteLength,
+        mediaType: file.mediaType
       }
-    })
+    ])
   );
+  const manifest = encoder.encode(JSON.stringify({ ...descriptor, files }));
   return zip([
-    { name: "manifest.json", bytes: manifest, method },
-    { name: "rules/defaults.json", bytes: defaults, method },
+    { name: "manifest.json", bytes: manifest, method: manifestMethod },
+    ...payloads,
     ...extraEntries
   ]);
+}
+
+export function assetsArchive(
+  data: Uint8Array = encoder.encode('{"speed":1}'),
+  method: 0 | 8 = 0,
+  extraEntries: readonly FixtureEntry[] = []
+): Uint8Array {
+  return fixtureArchive(
+    packageDescriptor(),
+    [{ name: "data.json", bytes: data, mediaType: "application/json", method }],
+    extraEntries,
+    method
+  );
 }
 
 export function mutate(

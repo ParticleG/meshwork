@@ -92,9 +92,11 @@ export function sha256(bytes: Uint8Array): Sha256Digest {
 
 export async function sha256Async(bytes: Uint8Array): Promise<Sha256Digest> {
   const subtle = globalThis.crypto?.subtle;
-  if (!subtle) return sha256(bytes);
-  const snapshot = Uint8Array.from(bytes);
-  const digest = await subtle.digest("SHA-256", snapshot);
+  if (!subtle || !(bytes.buffer instanceof ArrayBuffer)) return sha256(bytes);
+  const digest = await subtle.digest(
+    "SHA-256",
+    bytes as Uint8Array<ArrayBuffer>
+  );
   const hex = Array.from(new Uint8Array(digest), byte =>
     byte.toString(16).padStart(2, "0")
   ).join("");

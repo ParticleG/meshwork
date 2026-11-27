@@ -1,28 +1,26 @@
 import { describe, expect, test } from "bun:test";
 import { validateNmeshArchive } from "../src/index.js";
-import { sha256 as sha256Bytes } from "../src/sha256.js";
 import { sniffImage } from "../src/images.js";
 import { readStrictZip, ZIP_LIMITS } from "../src/zip.js";
-import { encoder, mutate, rulesArchive, zip } from "./archive-fixtures";
+import {
+  assetsArchive,
+  encoder,
+  fixtureArchive,
+  mutate,
+  packageDescriptor,
+  wasmHeader,
+  zip,
+  type FixtureEntry
+} from "./archive-fixtures.js";
 
-function rejection(bytes: Uint8Array): void {
-  expect(validateNmeshArchive(bytes)).rejects.toThrow();
+async function rejection(bytes: Uint8Array, message?: string): Promise<void> {
+  await expect(validateNmeshArchive(bytes)).rejects.toThrow(message);
 }
 
 function bare(
-  entries: readonly {
-    name: string;
-    bytes?: Uint8Array;
-    method?: 0 | 8;
-    flags?: number;
-    rawCompressedBytes?: Uint8Array;
-    localFlags?: number;
-    localExtra?: Uint8Array;
-    centralExtra?: Uint8Array;
-    externalAttributes?: number;
-    declaredCompressedSize?: number;
-    declaredUncompressedSize?: number;
-  }[]
+  entries: readonly (Omit<FixtureEntry, "bytes"> & {
+    readonly bytes?: Uint8Array;
+  })[]
 ): Uint8Array {
   return zip(
     entries.map(entry => ({
@@ -32,34 +30,8 @@ function bare(
   );
 }
 
-async function archiveFor(
-  path: string,
-  mediaType: string,
-  payload: Uint8Array
-): Promise<Uint8Array> {
-  const digest = await sha256Bytes(payload);
-  const manifest = encoder.encode(
-    JSON.stringify({
-      formatVersion: 1,
-      apiVersion: 1,
-      coreSemanticsVersion: 2,
-      package: { id: "@meshwork/test-rules", version: "1.0.0", kind: "rules" },
-      compatibility: { platformApi: ">=1 <2", coreSemantics: [2] },
-      dependencies: [],
-      files: {
-        [path]: { sha256: digest, bytes: payload.byteLength, mediaType }
-      },
-      rules: {
-        contract: "@meshwork/test-rules/v1",
-        topologies: ["square"],
-        defaults: path
-      }
-    })
-  );
-  return zip([
-    { name: "manifest.json", bytes: manifest },
-    { name: path, bytes: payload }
-  ]);
+function dataEntry(bytes: Uint8Array = encoder.encode("{}")) {
+  return { name: "data.json", bytes, mediaType: "application/json" as const };
 }
 
 function validPng(): Uint8Array {
@@ -70,80 +42,6 @@ function validPng(): Uint8Array {
   ]);
   png.set([0, 0, 0, 1, 0, 0, 0, 1], 16);
   return png;
-}
-
-async function closedSchemaArchive(
-  kind: "game" | "rules",
-  orphan?: {
-    readonly name: string;
-    readonly bytes: Uint8Array;
-    readonly mediaType: "application/json" | "image/png";
-  }
-): Promise<Uint8Array> {
-  const root = kind === "game" ? "game" : "rules";
-  const primaryPath =
-    kind === "game" ? "game/config.json" : "rules/defaults.json";
-  const primaryBytes = encoder.encode("{}");
-  const files: Record<
-    string,
-    { sha256: string; bytes: number; mediaType: string }
-  > = {
-    [primaryPath]: {
-      sha256: await sha256Bytes(primaryBytes),
-      bytes: primaryBytes.byteLength,
-      mediaType: "application/json"
-    }
-  };
-  const payloadEntries: { name: string; bytes: Uint8Array }[] = [
-    { name: primaryPath, bytes: primaryBytes }
-  ];
-  if (orphan) {
-    const orphanPath = `${root}/${orphan.name}`;
-    files[orphanPath] = {
-      sha256: await sha256Bytes(orphan.bytes),
-      bytes: orphan.bytes.byteLength,
-      mediaType: orphan.mediaType
-    };
-    payloadEntries.push({ name: orphanPath, bytes: orphan.bytes });
-  }
-  const kindSchema =
-    kind === "game"
-      ? {
-          game: {
-            gameId: "disk-flipping",
-            rules: "@meshwork/test-rules",
-            config: primaryPath,
-            topology: "square",
-            defaultResources: []
-          }
-        }
-      : {
-          rules: {
-            contract: "@meshwork/test-rules/v1",
-            topologies: ["square"],
-            defaults: primaryPath
-          }
-        };
-  const manifest = encoder.encode(
-    JSON.stringify({
-      formatVersion: 1,
-      apiVersion: 1,
-      coreSemanticsVersion: 2,
-      package: {
-        id: kind === "game" ? "@meshwork/test-game" : "@meshwork/test-rules",
-        version: "1.0.0",
-        kind
-      },
-      compatibility: { platformApi: ">=1 <2", coreSemantics: [2] },
-      dependencies:
-        kind === "game"
-          ? [{ id: "@meshwork/test-rules", range: "1.0.0", role: "rules" }]
-          : [],
-      files,
-      ...kindSchema
-    })
-  );
-  return zip([{ name: "manifest.json", bytes: manifest }, ...payloadEntries]);
 }
 
 function dynamicSingleByteDeflate(): Uint8Array {
@@ -184,62 +82,62 @@ function dynamicSingleByteDeflate(): Uint8Array {
 
 describe("nmesh archive identity and bytes", () => {
   test("STORE and DEFLATE preserve logical identity but not archive identity", async () => {
-    const stored = await validateNmeshArchive(await rulesArchive(undefined, 0));
-    const deflated = await validateNmeshArchive(
-      await rulesArchive(undefined, 8)
-    );
+    const stored = await validateNmeshArchive(assetsArchive(undefined, 0));
+    const deflated = await validateNmeshArchive(assetsArchive(undefined, 8));
     expect(stored.packageDigest).toBe(deflated.packageDigest);
     expect(stored.archiveDigest).not.toBe(deflated.archiveDigest);
-    expect(stored.payloads["rules/defaults.json"]).toEqual({ speed: 1 });
+    expect(stored.payloads["data.json"]).toEqual({ speed: 1 });
   });
 
   test("logical payload changes change both logical and archive identity", async () => {
     const first = await validateNmeshArchive(
-      await rulesArchive(encoder.encode('{"speed":1}'))
+      assetsArchive(encoder.encode('{"speed":1}'))
     );
     const second = await validateNmeshArchive(
-      await rulesArchive(encoder.encode('{"speed":2}'))
+      assetsArchive(encoder.encode('{"speed":2}'))
     );
     expect(first.packageDigest).not.toBe(second.packageDigest);
     expect(first.archiveDigest).not.toBe(second.archiveDigest);
   });
 
-  test("does not retain or mutate the caller input", async () => {
-    const source = await rulesArchive();
+  test("does not retain caller input or expose mutable validated entry buffers", async () => {
+    const source = assetsArchive();
     const original = source.slice();
     const pending = validateNmeshArchive(source);
     source.fill(0);
     const validated = await pending;
-    expect(validated.manifest.package.id).toBe("@meshwork/test-rules");
+    expect(validated.manifest.package.id).toBe("@fixture/assets");
     expect(original).not.toEqual(source);
-    const returned = validated.entries["rules/defaults.json"] as Uint8Array;
-    returned[0] = 0;
-    expect(original[0]).not.toBe(0);
+    const returned = validated.entries["data.json"]!;
+    returned.fill(0);
+    expect(validated.entries["data.json"]).toEqual(
+      encoder.encode('{"speed":1}')
+    );
   });
 
   test("honors a pre-aborted signal", async () => {
     const controller = new AbortController();
     controller.abort();
-    expect(
-      validateNmeshArchive(await rulesArchive(), { signal: controller.signal })
+    await expect(
+      validateNmeshArchive(assetsArchive(), { signal: controller.signal })
     ).rejects.toHaveProperty("name", "AbortError");
   });
 
   test("rejects corruption and truncation", async () => {
-    const valid = await rulesArchive();
-    rejection(mutate(valid, 35, (valid[35] as number) ^ 1));
-    rejection(valid.slice(0, -1));
-    rejection(valid.slice(0, 10));
+    const valid = assetsArchive();
+    await rejection(mutate(valid, 35, (valid[35] as number) ^ 1));
+    await rejection(valid.slice(0, -1));
+    await rejection(valid.slice(0, 10));
   });
 
-  test("rejects an oversized raw archive before snapshot or hashing", () => {
+  test("rejects an oversized raw archive before snapshot or hashing", async () => {
     const oversized = new Uint8Array(ZIP_LIMITS.compressedBytes + 1);
     Object.defineProperty(oversized, "slice", {
       value: (): never => {
         throw new Error("oversized input was copied");
       }
     });
-    expect(validateNmeshArchive(oversized)).rejects.toThrow(
+    await expect(validateNmeshArchive(oversized)).rejects.toThrow(
       "raw archive byte quota exceeded"
     );
     expect(() => readStrictZip(oversized)).toThrow(
@@ -417,91 +315,142 @@ describe("strict ZIP envelope", () => {
   });
 });
 
-describe("manifest and payload exhaustiveness", () => {
-  test("rejects extra, missing, and unknown-root entries", async () => {
-    rejection(
-      await rulesArchive(undefined, 0, [
-        { name: "rules/extra.json", bytes: encoder.encode("{}") }
-      ])
+describe("manifest and payload validation", () => {
+  test("rejects extra, missing, and substituting unlisted entries", async () => {
+    await rejection(
+      assetsArchive(undefined, 0, [
+        { name: "extra.json", bytes: encoder.encode("{}") }
+      ]),
+      "file count does not match"
     );
-    const valid = readStrictZip(await rulesArchive());
-    rejection(zip([{ name: "manifest.json", bytes: valid[0]!.bytes }]));
-    rejection(
-      await archiveFor(
-        "other/defaults.json",
-        "application/json",
-        encoder.encode("{}")
-      )
+    const [manifest, data] = readStrictZip(assetsArchive());
+    const descriptor = { name: "manifest.json", bytes: manifest!.bytes };
+    await rejection(zip([descriptor]), "file count does not match");
+    await rejection(
+      zip([descriptor, { name: "other.json", bytes: data!.bytes }]),
+      "listed entry is missing: data.json"
     );
   });
 
-  test("accepts closed game and rules schemas and rejects correctly hashed orphan payloads", async () => {
-    for (const kind of ["game", "rules"] as const) {
-      const valid = await validateNmeshArchive(await closedSchemaArchive(kind));
-      expect(valid.manifest.package.kind).toBe(kind);
-      expect(Object.keys(valid.entries)).toEqual([
-        kind === "game" ? "game/config.json" : "rules/defaults.json"
-      ]);
+  test("validates supplemental executable and asset payloads by media type", async () => {
+    const executable = await validateNmeshArchive(
+      fixtureArchive(packageDescriptor("template", "main.wasm"), [
+        { name: "main.wasm", bytes: wasmHeader, mediaType: "application/wasm" },
+        {
+          name: "modules/helper.js",
+          bytes: encoder.encode("export default '✓'"),
+          mediaType: "text/javascript"
+        },
+        { ...dataEntry(encoder.encode("[1,2]")), name: "modules/data.json" }
+      ])
+    );
+    expect(executable.manifest.entry).toBe("main.wasm");
+    expect(executable.entries["main.wasm"]).toEqual(wasmHeader);
+    expect(executable.payloads["modules/data.json"]).toEqual([1, 2]);
+    expect(executable.payloads["modules/helper.js"]).toBeUndefined();
 
-      rejection(
-        await closedSchemaArchive(kind, {
-          name: "orphan.json",
-          bytes: encoder.encode('{"hostile":true}'),
-          mediaType: "application/json"
-        })
-      );
-      rejection(
-        await closedSchemaArchive(kind, {
-          name: "orphan.png",
-          bytes: validPng(),
-          mediaType: "image/png"
-        })
+    const assets = await validateNmeshArchive(
+      fixtureArchive(packageDescriptor(), [
+        dataEntry(),
+        { name: "images/board.png", bytes: validPng(), mediaType: "image/png" }
+      ])
+    );
+    expect(assets.images["images/board.png"]).toEqual({
+      width: 1,
+      height: 1,
+      mediaType: "image/png"
+    });
+  });
+
+  test.each(["page.html", "vector.svg", "archive.nmesh", "archive.zip"])(
+    "rejects forbidden asset payload %s",
+    async name => {
+      await rejection(
+        fixtureArchive(packageDescriptor(), [
+          dataEntry(),
+          { ...dataEntry(), name }
+        ]),
+        "forbidden or unsupported media"
       );
     }
+  );
+
+  test("rejects extension/media disagreement for executable entry", async () => {
+    await rejection(
+      fixtureArchive(packageDescriptor("application"), [
+        { ...dataEntry(), name: "main.js" }
+      ]),
+      "mediaType does not match its path"
+    );
+  });
+
+  test("rejects invalid JavaScript UTF-8", async () => {
+    await rejection(
+      fixtureArchive(packageDescriptor("application"), [
+        {
+          name: "main.js",
+          bytes: Uint8Array.of(0xc0, 0x80),
+          mediaType: "text/javascript"
+        }
+      ]),
+      "JavaScript is not valid UTF-8"
+    );
   });
 
   test.each([
-    "rules/code.js",
-    "rules/page.html",
-    "rules/vector.svg",
-    "rules/archive.nmesh",
-    "rules/archive.zip"
-  ])("rejects forbidden payload %s", async path => {
-    rejection(await archiveFor(path, "application/json", encoder.encode("{}")));
+    ["truncated", wasmHeader.slice(0, 7)],
+    ["wrong magic", mutate(wasmHeader, 0, 1)],
+    ["wrong version", mutate(wasmHeader, 4, 2)]
+  ] as const)("rejects WebAssembly header with %s", async (_, bytes) => {
+    await rejection(
+      fixtureArchive(packageDescriptor("lib", "main.wasm"), [
+        { name: "main.wasm", bytes, mediaType: "application/wasm" }
+      ]),
+      "WebAssembly magic or version is invalid"
+    );
   });
 
-  test("rejects extension/media disagreement and invalid JSON signature", async () => {
-    rejection(
-      await archiveFor(
-        "rules/defaults.png",
-        "application/json",
-        encoder.encode("{}")
-      )
+  test("rejects v1 archives, duplicate manifest keys, and non-JSON payloads", async () => {
+    await rejection(
+      zip([
+        { name: "manifest.json", bytes: encoder.encode('{"formatVersion":1}') }
+      ]),
+      "unsupported format version"
     );
-    rejection(
-      await archiveFor(
-        "rules/defaults.json",
-        "application/json",
-        encoder.encode("<html>")
-      )
+    await rejection(
+      zip([
+        {
+          name: "manifest.json",
+          bytes: encoder.encode('{"formatVersion":2,"formatVersion":2}')
+        }
+      ]),
+      "duplicate object key"
+    );
+    await rejection(assetsArchive(encoder.encode("<html>")), "Invalid JSON");
+    await rejection(
+      assetsArchive(encoder.encode('{"x":1,"x":2}')),
+      "duplicate object key"
     );
   });
 
   test("rejects file digest and byte declaration corruption", async () => {
-    const valid = await rulesArchive();
-    const entries = readStrictZip(valid);
-    const payload = entries[1]!.bytes.slice();
-    payload[1] = (payload[1] as number) ^ 1;
-    rejection(
+    const [manifest, data] = readStrictZip(assetsArchive());
+    const descriptor = { name: "manifest.json", bytes: manifest!.bytes };
+    await rejection(
       zip([
-        { name: "manifest.json", bytes: entries[0]!.bytes },
-        { name: "rules/defaults.json", bytes: payload }
-      ])
+        descriptor,
+        { name: "data.json", bytes: mutate(data!.bytes, 1, 0) }
+      ]),
+      "SHA-256 mismatch"
+    );
+    await rejection(
+      zip([descriptor, { name: "data.json", bytes: data!.bytes.slice(1) }]),
+      "file byte length mismatch"
     );
   });
 
   test("enforces JSON depth and item quotas", async () => {
-    rejection(
+    await rejection(
       zip([
         {
           name: "manifest.json",
@@ -510,11 +459,14 @@ describe("manifest and payload exhaustiveness", () => {
       ])
     );
     const deep = encoder.encode(`${"[".repeat(33)}0${"]".repeat(33)}`);
-    rejection(await rulesArchive(deep));
+    await rejection(
+      assetsArchive(deep),
+      "JSON nesting depth exceeds the limit"
+    );
     const items = encoder.encode(
       `[${Array.from({ length: 50_001 }, () => "0").join(",")}]`
     );
-    rejection(await rulesArchive(items));
+    await rejection(assetsArchive(items), "JSON item count exceeds the limit");
   });
 });
 

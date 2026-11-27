@@ -4,16 +4,18 @@ import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { NMESH_ARCHIVE_MAX_BYTES, validateNmeshArchive } from "./archive.js";
 import {
-  expectedMediaType,
-  NMESH_IMAGE_MAX_BYTES,
-  NMESH_JSON_MAX_BYTES,
+  AUTHOR_MANIFEST_FILE,
+  mediaByteLimit,
   NMESH_MANIFEST_MAX_BYTES,
   NMESH_MAX_FILES,
-  NMESH_MAX_PAYLOAD_BYTES
+  NMESH_MAX_PATH_BYTES,
+  NMESH_MAX_PAYLOAD_BYTES,
+  payloadMediaType,
+  validateNmeshAuthorManifest
 } from "./manifest.js";
 import { packNmesh } from "./pack.js";
 import { parseStrictJson } from "./strict-json.js";
-import type { NmeshAuthorManifest, ValidatedNmeshPackage } from "./types.js";
+import type { NmeshPackageKind, ValidatedNmeshPackage } from "./types.js";
 
 function usage(): never {
   throw new Error(
@@ -21,7 +23,10 @@ function usage(): never {
   );
 }
 function summary(
-  result: ValidatedNmeshPackage,
+  result: Pick<
+    ValidatedNmeshPackage,
+    "manifest" | "packageDigest" | "archiveDigest"
+  >,
   byteCount: number,
   outputPath: string
 ) {
@@ -38,6 +43,7 @@ interface AuthoredFile {
   readonly absolute: string;
   readonly logical: string;
   readonly size: number;
+  readonly maxBytes: number;
 }
 
 async function assertSourceDirectory(path: string): Promise<void> {
@@ -97,6 +103,7 @@ async function readBoundedRegularFile(
 
 async function discoverAuthoredFiles(
   directory: string,
+  kind: NmeshPackageKind,
   current = directory,
   result: AuthoredFile[] = []
 ): Promise<AuthoredFile[]> {
@@ -108,23 +115,28 @@ async function discoverAuthoredFiles(
     const status = await lstat(absolute);
     if (status.isSymbolicLink())
       throw new Error(`Symbolic links are forbidden: ${logical}`);
-    if (status.isDirectory())
-      await discoverAuthoredFiles(directory, absolute, result);
-    else if (status.isFile() && logical !== "nmesh.json")
-      result.push({ absolute, logical, size: status.size });
-    else if (!status.isFile())
+    if (status.isDirectory()) {
+      if (logical.length >= NMESH_MAX_PATH_BYTES)
+        throw new Error(`Authored path exceeds its byte quota: ${logical}`);
+      await discoverAuthoredFiles(directory, kind, absolute, result);
+    } else if (status.isFile()) {
+      if (logical === AUTHOR_MANIFEST_FILE) continue;
+      if (result.length === NMESH_MAX_FILES)
+        throw new Error(`Authored file count exceeds ${NMESH_MAX_FILES}`);
+      const maxBytes = mediaByteLimit(payloadMediaType(logical, kind));
+      result.push({ absolute, logical, size: status.size, maxBytes });
+    } else {
       throw new Error(`Unsupported filesystem entry: ${logical}`);
+    }
   }
   return result;
 }
 
-async function collect(directory: string): Promise<Record<string, Uint8Array>> {
-  const discovered = await discoverAuthoredFiles(directory);
-  discovered.sort((a, b) =>
-    a.logical < b.logical ? -1 : a.logical > b.logical ? 1 : 0
-  );
-  if (discovered.length > NMESH_MAX_FILES)
-    throw new Error(`Authored file count exceeds ${NMESH_MAX_FILES}`);
+async function collect(
+  directory: string,
+  kind: NmeshPackageKind
+): Promise<Record<string, Uint8Array>> {
+  const discovered = await discoverAuthoredFiles(directory, kind);
   let discoveredTotal = 0;
   for (const file of discovered) {
     if (!Number.isSafeInteger(file.size) || file.size < 0)
@@ -132,29 +144,15 @@ async function collect(directory: string): Promise<Record<string, Uint8Array>> {
     discoveredTotal += file.size;
     if (discoveredTotal > NMESH_MAX_PAYLOAD_BYTES)
       throw new Error("Authored payload byte quota exceeded");
-    const mediaType = expectedMediaType(file.logical);
-    const maxBytes =
-      mediaType === "application/json"
-        ? NMESH_JSON_MAX_BYTES
-        : mediaType === "image/png" || mediaType === "image/webp"
-          ? NMESH_IMAGE_MAX_BYTES
-          : NMESH_MAX_PAYLOAD_BYTES;
-    if (file.size > maxBytes)
+    if (file.size > file.maxBytes)
       throw new Error(`File byte quota exceeded: ${file.logical}`);
   }
   const result = Object.create(null) as Record<string, Uint8Array>;
   let materializedTotal = 0;
   for (const file of discovered) {
-    const mediaType = expectedMediaType(file.logical);
-    const mediaMaxBytes =
-      mediaType === "application/json"
-        ? NMESH_JSON_MAX_BYTES
-        : mediaType === "image/png" || mediaType === "image/webp"
-          ? NMESH_IMAGE_MAX_BYTES
-          : NMESH_MAX_PAYLOAD_BYTES;
     const bytes = await readBoundedRegularFile(
       file.absolute,
-      Math.min(mediaMaxBytes, NMESH_MAX_PAYLOAD_BYTES - materializedTotal),
+      Math.min(file.maxBytes, NMESH_MAX_PAYLOAD_BYTES - materializedTotal),
       file.logical
     );
     materializedTotal += bytes.byteLength;
@@ -178,21 +176,25 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
     await assertSourceDirectory(source);
     const outputPath = resolve(rest[1]);
     const descriptor = await readBoundedRegularFile(
-      resolve(source, "nmesh.json"),
+      resolve(source, AUTHOR_MANIFEST_FILE),
       NMESH_MANIFEST_MAX_BYTES,
-      "nmesh.json"
+      AUTHOR_MANIFEST_FILE
     );
-    const manifest = parseStrictJson(descriptor, {
-      maxBytes: NMESH_MANIFEST_MAX_BYTES,
-      maxDepth: 32,
-      maxItems: 10_000
-    }) as unknown as NmeshAuthorManifest;
-    const packed = await packNmesh({ manifest, files: await collect(source) });
+    const manifest = validateNmeshAuthorManifest(
+      parseStrictJson(descriptor, {
+        maxBytes: NMESH_MANIFEST_MAX_BYTES,
+        maxDepth: 32,
+        maxItems: 10_000
+      })
+    );
+    const packed = await packNmesh({
+      manifest,
+      files: await collect(source, manifest.package.kind)
+    });
     await mkdir(dirname(outputPath), { recursive: true });
-    await writeFile(outputPath, packed.bytes);
-    const validated = await validateNmeshArchive(packed.bytes);
+    await writeFile(outputPath, packed.bytes, { flag: "wx" });
     process.stdout.write(
-      `${JSON.stringify(summary(validated, packed.bytes.byteLength, outputPath))}\n`
+      `${JSON.stringify(summary(packed, packed.bytes.byteLength, outputPath))}\n`
     );
     return;
   }

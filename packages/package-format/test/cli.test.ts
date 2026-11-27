@@ -3,6 +3,7 @@ import {
   lstat,
   mkdir,
   mkdtemp,
+  readFile,
   rm,
   symlink,
   truncate,
@@ -10,32 +11,20 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { NMESH_ARCHIVE_MAX_BYTES } from "../src/archive.js";
+import { fileURLToPath } from "node:url";
 import { main } from "../src/cli.js";
-import { NMESH_MANIFEST_MAX_BYTES } from "../src/manifest.js";
+import {
+  NMESH_ARCHIVE_MAX_BYTES,
+  NMESH_CODE_MAX_BYTES,
+  NMESH_MANIFEST_MAX_BYTES,
+  validateNmeshArchive
+} from "../src/index.js";
+import { encoder, packageDescriptor } from "./archive-fixtures.js";
 
-const encoder = new TextEncoder();
 const authorDescriptor = encoder.encode(
-  JSON.stringify({
-    formatVersion: 1,
-    apiVersion: 1,
-    coreSemanticsVersion: 2,
-    package: {
-      id: "@fixture/cli-bounds",
-      version: "1.0.0",
-      kind: "game"
-    },
-    compatibility: { platformApi: ">=1 <2", coreSemantics: [2] },
-    dependencies: [],
-    game: {
-      gameId: "cli-bounds",
-      rules: "@fixture/cli-bounds-rules",
-      config: "game/config.json",
-      topology: "square",
-      defaultResources: []
-    }
-  })
+  JSON.stringify(packageDescriptor("application"))
 );
+const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
 
 async function exists(path: string): Promise<boolean> {
   try {
@@ -69,6 +58,43 @@ async function expectPackFailure(
 }
 
 describe("CLI filesystem boundaries", () => {
+  test("packs and validates a v2 source and reports matching exact digests", async () => {
+    const temporary = await temporaryDirectory();
+    try {
+      const source = join(temporary, "source");
+      const output = join(temporary, "out.nmesh");
+      await mkdir(source);
+      await writeFile(join(source, "nmesh.json"), authorDescriptor);
+      await writeFile(join(source, "main.js"), "export default 1;");
+      const args = ["pack", source, "--output", output, "--json"];
+      const packed = Bun.spawnSync([process.execPath, cli, ...args]);
+      expect(packed.exitCode).toBe(0);
+      const checked = Bun.spawnSync([
+        process.execPath,
+        cli,
+        "validate",
+        output,
+        "--json"
+      ]);
+      expect(checked.exitCode).toBe(0);
+      expect(checked.stdout.toString()).toBe(packed.stdout.toString());
+      const bytes = await readFile(output);
+      const validated = await validateNmeshArchive(bytes);
+      expect(JSON.parse(checked.stdout.toString())).toEqual({
+        coordinate: "@fixture/application@1.0.0",
+        kind: "application",
+        byteCount: bytes.byteLength,
+        packageDigest: validated.packageDigest,
+        archiveDigest: validated.archiveDigest,
+        outputPath: output
+      });
+      await expect(main(args)).rejects.toThrow("EEXIST");
+      expect(await readFile(output)).toEqual(bytes);
+    } finally {
+      await rm(temporary, { recursive: true, force: true });
+    }
+  });
+
   test("rejects a symbolic-link source directory without creating output", async () => {
     const temporary = await temporaryDirectory();
     try {
@@ -106,13 +132,12 @@ describe("CLI filesystem boundaries", () => {
     const temporary = await temporaryDirectory();
     try {
       const source = join(temporary, "source");
-      const game = join(source, "game");
-      const payloadTarget = join(temporary, "config.json");
+      const payloadTarget = join(temporary, "module.js");
       const output = join(temporary, "out.nmesh");
-      await mkdir(game, { recursive: true });
+      await mkdir(source);
       await writeFile(join(source, "nmesh.json"), authorDescriptor);
-      await writeFile(payloadTarget, encoder.encode("{}"));
-      await symlink(payloadTarget, join(game, "config.json"), "file");
+      await writeFile(payloadTarget, "export default 1;");
+      await symlink(payloadTarget, join(source, "main.js"), "file");
       await expectPackFailure(source, output, "Symbolic links are forbidden");
     } finally {
       await rm(temporary, { recursive: true, force: true });
@@ -128,6 +153,23 @@ describe("CLI filesystem boundaries", () => {
       await mkdir(source);
       await writeFile(descriptor, new Uint8Array());
       await truncate(descriptor, NMESH_MANIFEST_MAX_BYTES + 1);
+      await expectPackFailure(source, output, "File byte quota exceeded");
+    } finally {
+      await rm(temporary, { recursive: true, force: true });
+    }
+  });
+
+  test("rejects invalid and oversized executable files before creating output", async () => {
+    const temporary = await temporaryDirectory();
+    try {
+      const source = join(temporary, "source");
+      const output = join(temporary, "out.nmesh");
+      const entry = join(source, "main.js");
+      await mkdir(source);
+      await writeFile(join(source, "nmesh.json"), authorDescriptor);
+      await writeFile(entry, Uint8Array.of(0xff));
+      await expectPackFailure(source, output, "JavaScript is not valid UTF-8");
+      await truncate(entry, NMESH_CODE_MAX_BYTES + 1);
       await expectPackFailure(source, output, "File byte quota exceeded");
     } finally {
       await rm(temporary, { recursive: true, force: true });

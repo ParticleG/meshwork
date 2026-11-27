@@ -92,18 +92,3 @@ export function canonicalSerialize(value: unknown): string {
 export function canonicalHash(value: unknown): Sha256Digest {
   return sha256(new TextEncoder().encode(canonicalSerialize(value)));
 }
-
-export function deepFreeze<T>(value: T): T {
-  if (
-    value !== null &&
-    typeof value === "object" &&
-    !(value instanceof Uint8Array)
-  ) {
-    for (const key of Reflect.ownKeys(value)) {
-      const descriptor = Object.getOwnPropertyDescriptor(value, key);
-      if (descriptor && "value" in descriptor) deepFreeze(descriptor.value);
-    }
-    Object.freeze(value);
-  }
-  return value;
-}
