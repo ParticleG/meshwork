@@ -1,24 +1,13 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useRoute } from "vue-router";
-import SessionRecordDetailView from "../../../features/records/SessionRecordDetailView.vue";
+import GameSessionView from "../../../features/play/GameSessionView.vue";
+import { routeValue } from "../../../router/platform-paths";
 
 const route = useRoute();
-
-const MAX_ROUTE_VALUE_LENGTH = 256;
-
-function normalizedQueryValue(value: unknown): string {
-  return typeof value === "string" &&
-    value.length > 0 &&
-    value.length <= MAX_ROUTE_VALUE_LENGTH
-    ? value
-    : "";
-}
-
-const kind = computed(() => normalizedQueryValue(route.query.kind));
-const recordId = computed(() => normalizedQueryValue(route.query.id));
+const id = computed(() => routeValue(route.query.id));
 </script>
 
 <template>
-  <SessionRecordDetailView :kind="kind" :record-id="recordId" />
+  <GameSessionView :key="id" :target="{ kind: 'save', id }" />
 </template>

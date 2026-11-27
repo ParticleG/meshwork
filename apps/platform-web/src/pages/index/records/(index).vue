@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import SessionRecordLibraryView from "../../../features/records/SessionRecordLibraryView.vue";
+import RecordLibrary from "../../../features/records/RecordLibrary.vue";
 </script>
 
 <template>
-  <SessionRecordLibraryView />
+  <RecordLibrary />
 </template>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import PackageLibraryView from "../../../features/library/PackageLibraryView.vue";
+import PackageCatalog from "../../../features/library/PackageCatalog.vue";
 </script>
 
 <template>
-  <PackageLibraryView />
+  <PackageCatalog />
 </template>

@@ -43,7 +43,7 @@ declare module 'vue-router/auto-routes' {
       | '//play/[gameId]'
       | '//records/(index)'
       | '//records/view'
-      | '//second'
+      | '//replay'
     >,
     '//(index)': RouteRecordInfo<
       '//(index)',
@@ -94,9 +94,9 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
-    '//second': RouteRecordInfo<
-      '//second',
-      '/second',
+    '//replay': RouteRecordInfo<
+      '//replay',
+      '/replay',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -131,7 +131,7 @@ declare module 'vue-router/auto-routes' {
         | '//play/[gameId]'
         | '//records/(index)'
         | '//records/view'
-        | '//second'
+        | '//replay'
       views:
         | 'default'
       pathParamNames:
@@ -193,9 +193,9 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
-    'src/pages/index/second.vue': {
+    'src/pages/index/replay.vue': {
       routes:
-        | '//second'
+        | '//replay'
       views:
         | never
       pathParamNames:

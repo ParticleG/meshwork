@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import { useI18n } from "vue-i18n";
 
-const navigation = Object.freeze([
-  { label: "Home", icon: "home", to: "/" },
-  { label: "Library", icon: "inventory_2", to: "/library" },
-  { label: "Records", icon: "save", to: "/records" },
-  { label: "Import", icon: "upload_file", to: "/install" }
-]);
+const { t } = useI18n();
+const navigation = [
+  { label: "nav.apps", icon: "home", to: "/" },
+  { label: "nav.library", icon: "inventory_2", to: "/library" },
+  { label: "nav.records", icon: "save", to: "/records" },
+  { label: "nav.import", icon: "upload_file", to: "/install" }
+] as const;
 
 const drawerOpen = ref(false);
 </script>
@@ -40,19 +42,11 @@ const drawerOpen = ref(false);
             v-for="item in navigation"
             :key="item.to"
             :to="item.to"
-            :label="item.label"
+            :label="t(item.label)"
+            :exact="item.to === '/'"
             no-caps
           />
         </q-tabs>
-
-        <q-btn
-          class="q-ml-md gt-xs"
-          outline
-          no-caps
-          icon="add"
-          label="Import"
-          to="/install"
-        />
       </q-toolbar>
     </q-header>
 
@@ -70,12 +64,13 @@ const drawerOpen = ref(false);
           v-ripple
           clickable
           :to="item.to"
+          :exact="item.to === '/'"
           @click="drawerOpen = false"
         >
           <q-item-section avatar>
             <q-icon :name="item.icon" />
           </q-item-section>
-          <q-item-section>{{ item.label }}</q-item-section>
+          <q-item-section>{{ t(item.label) }}</q-item-section>
         </q-item>
       </q-list>
     </q-drawer>
@@ -96,7 +91,6 @@ const drawerOpen = ref(false);
   --meshwork-line: #c9d1cc;
   --meshwork-accent: #1856a3;
   --meshwork-accent-soft: #e3ebf5;
-  --meshwork-success-soft: #e1efe6;
   --meshwork-error: #a12c35;
   --meshwork-error-soft: #f6e5e5;
   --meshwork-space-1: 0.25rem;
@@ -109,15 +103,12 @@ const drawerOpen = ref(false);
   --meshwork-radius-sm: 0.25rem;
   --meshwork-radius-md: 0.5rem;
   --meshwork-shadow: 0 0.5rem 1.5rem rgb(23 33 43 / 8%);
-  --meshwork-transition: 180ms cubic-bezier(0.22, 1, 0.36, 1);
   --meshwork-content-max: 74rem;
   --meshwork-copy-max: 46rem;
   --meshwork-meta-column-min: 16rem;
   --meshwork-border-thin: 0.0625rem;
-  --meshwork-border-thick: 0.125rem;
   --meshwork-font-brand: 1rem;
   --meshwork-font-xs: 0.7rem;
-  --meshwork-font-sm: 0.75rem;
   --meshwork-font-code: 0.78rem;
   --meshwork-font-lede: 1.05rem;
   --meshwork-leading-tight: 1.1;
@@ -226,15 +217,6 @@ button:focus-visible,
   min-width: min(100%, var(--meshwork-copy-max));
 }
 
-.meshwork-eyebrow {
-  color: var(--meshwork-accent);
-  font-family: ui-monospace, "Cascadia Code", monospace;
-  font-size: var(--meshwork-font-sm);
-  font-weight: 700;
-  letter-spacing: var(--meshwork-tracking-caps);
-  text-transform: uppercase;
-}
-
 .meshwork-lede {
   max-width: var(--meshwork-copy-max);
   color: var(--meshwork-muted);
@@ -248,8 +230,7 @@ button:focus-visible,
   line-height: var(--meshwork-leading-body);
 }
 
-.meshwork-stack,
-.meshwork-card-list {
+.meshwork-stack {
   display: grid;
   gap: var(--meshwork-space-6);
 }
@@ -260,29 +241,6 @@ button:focus-visible,
   border-radius: var(--meshwork-radius-md);
   background: var(--meshwork-surface);
   box-shadow: var(--meshwork-shadow);
-}
-
-.meshwork-card-heading,
-.meshwork-card-actions,
-.meshwork-actionbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--meshwork-space-3);
-}
-
-.meshwork-card-heading {
-  align-items: flex-start;
-  justify-content: space-between;
-  margin-bottom: var(--meshwork-space-4);
-}
-
-.meshwork-card-actions {
-  justify-content: space-between;
-}
-
-.meshwork-actionbar {
-  align-items: center;
 }
 
 .meshwork-meta-grid {
@@ -309,29 +267,25 @@ button:focus-visible,
   overflow-wrap: anywhere;
 }
 
-.meshwork-digest,
-.meshwork-panel code {
+.meshwork-wrap,
+.meshwork-page code {
+  overflow-wrap: anywhere;
+}
+
+.meshwork-page code {
   color: var(--meshwork-ink);
   font-family: ui-monospace, "Cascadia Code", monospace;
-  overflow-wrap: anywhere;
   white-space: normal;
 }
 
-.meshwork-plain-list,
-.meshwork-fact-list,
-.meshwork-inline-list {
+.meshwork-fact-list {
   margin-block: var(--meshwork-space-2) 0;
   padding: 0;
   list-style: none;
-}
-
-.meshwork-plain-list,
-.meshwork-fact-list {
   display: grid;
   gap: var(--meshwork-space-2);
 }
 
-.meshwork-plain-list > li,
 .meshwork-fact-list > li {
   display: grid;
   gap: var(--meshwork-space-1);
@@ -340,12 +294,6 @@ button:focus-visible,
   border-left: var(--meshwork-space-1) solid var(--meshwork-line);
   background: var(--meshwork-surface-strong);
   overflow-wrap: anywhere;
-}
-
-.meshwork-inline-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--meshwork-space-2);
 }
 
 .meshwork-status {
@@ -357,11 +305,6 @@ button:focus-visible,
   border-radius: var(--meshwork-radius-sm);
   background: var(--meshwork-accent-soft);
   color: var(--meshwork-ink);
-}
-
-.meshwork-status > span {
-  font-family: ui-monospace, "Cascadia Code", monospace;
-  font-size: var(--meshwork-font-code);
 }
 
 .meshwork-status--error {
@@ -377,31 +320,5 @@ button:focus-visible,
   gap: var(--meshwork-space-3);
   min-height: calc(var(--meshwork-space-12) * 2);
   color: var(--meshwork-muted);
-}
-
-.meshwork-dropzone {
-  display: grid;
-  gap: var(--meshwork-space-4);
-  padding: var(--meshwork-space-8);
-  border: var(--meshwork-border-thick) dashed var(--meshwork-line);
-  border-radius: var(--meshwork-radius-md);
-  background: var(--meshwork-surface);
-  transition:
-    border-color var(--meshwork-transition),
-    background-color var(--meshwork-transition);
-}
-
-.meshwork-dropzone--active {
-  border-color: var(--meshwork-accent);
-  background: var(--meshwork-accent-soft);
-}
-
-.meshwork-delete-review {
-  border-color: var(--meshwork-error);
-  box-shadow: none;
-}
-
-.meshwork-success-panel {
-  background: var(--meshwork-success-soft);
 }
 </style>
