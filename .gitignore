@@ -7,6 +7,7 @@ node_modules
 
 # Build outputs and Quasar generated files
 .quasar
+/.vercel/
 dist/
 /apps/platform-web/public/assets/catalog/
 quasar.config.*.temporary.compiled*
