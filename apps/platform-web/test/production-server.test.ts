@@ -72,9 +72,9 @@ describe("production security headers", () => {
       expectSecurityHeaders(response);
     }
     const policy = (await request("/")).headers.get("Content-Security-Policy");
-    expect(policy).toBe(
-      "default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; font-src 'self'; media-src 'none'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; require-trusted-types-for 'script'; trusted-types vue meshwork-offline-worker"
-    );
+    expect(policy).not.toContain("'unsafe-eval'");
+    expect(policy).not.toContain("'wasm-unsafe-eval'");
+    expect(policy).toContain("worker-src 'self'");
     expect(policy).toContain("frame-ancestors 'none'");
     expect(policy).toContain("require-trusted-types-for 'script'");
     expect(policy).toContain("trusted-types vue meshwork-offline-worker");

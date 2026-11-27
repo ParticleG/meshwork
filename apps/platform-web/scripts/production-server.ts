@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { env, file, serve } from "bun";
 import {
   applyProductionSecurityHeaders,
+  GUEST_WORKER_POLICY,
   PRODUCTION_SECURITY_HEADERS
 } from "../src/platform/security-policy";
 
@@ -18,10 +19,12 @@ const MIME_TYPES: Readonly<Record<string, string>> = Object.freeze({
   ".jpg": "image/jpeg",
   ".js": "text/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
+  ".nmesh": "application/octet-stream",
   ".mjs": "text/javascript; charset=utf-8",
   ".png": "image/png",
   ".svg": "image/svg+xml",
   ".txt": "text/plain; charset=utf-8",
+  ".wasm": "application/wasm",
   ".webp": "image/webp",
   ".woff": "font/woff",
   ".woff2": "font/woff2"
@@ -36,9 +39,13 @@ export type ProductionRequestHandler = (request: Request) => Promise<Response>;
 function securedResponse(
   body: BodyInit | null,
   status: number,
-  headers?: HeadersInit
+  headers?: HeadersInit,
+  guestWorker = false
 ): Response {
   const responseHeaders = applyProductionSecurityHeaders(new Headers(headers));
+  if (guestWorker) {
+    responseHeaders.set("Content-Security-Policy", GUEST_WORKER_POLICY);
+  }
   return new Response(body, { status, headers: responseHeaders });
 }
 
@@ -162,7 +169,8 @@ export function createProductionRequestHandler(
       return securedResponse(
         request.method === "HEAD" ? null : file(realCandidate),
         200,
-        headers
+        headers,
+        /^\/assets\/guest-worker-[\w-]+\.js$/.test(pathname)
       );
     } catch {
       return plainError(404, "Not Found");

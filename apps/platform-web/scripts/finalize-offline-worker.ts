@@ -15,8 +15,11 @@ const STATIC_EXTENSIONS = new Set([
   ".jpg",
   ".js",
   ".mjs",
+  ".json",
+  ".nmesh",
   ".png",
   ".svg",
+  ".wasm",
   ".webp",
   ".woff",
   ".woff2"

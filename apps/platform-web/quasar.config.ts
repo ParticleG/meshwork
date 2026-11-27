@@ -61,7 +61,9 @@ export default defineConfig(ctx => {
       // minify: false,
       // distDir
 
-      // extendViteConf (viteConf) {},
+      extendViteConf(config) {
+        config.worker = { ...config.worker, format: "es" };
+      },
       // viteVuePluginOptions: {},
 
       vitePlugins: [

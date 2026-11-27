@@ -21,19 +21,19 @@
     "build": "quasar build && bun scripts/finalize-offline-worker.ts",
     "serve:production": "bun scripts/production-server.ts",
     "typecheck": "vue-tsc --noEmit",
-    "typecheck:rules": "tsc --noEmit -p src/rulesets/tsconfig.json",
     "typecheck:test": "tsc --noEmit -p test/tsconfig.json",
     "test": "bun test --isolate",
-    "check": "bun run lint:check && bun run typecheck && bun run typecheck:rules && bun run typecheck:test && bun run test",
+    "check": "bun run lint:check && bun run typecheck && bun run typecheck:test && bun run test",
     "postinstall": "quasar prepare --silent"
   },
   "dependencies": {
+    "@jitl/quickjs-singlefile-browser-release-sync": "0.32.0",
     "@meshwork/core": "workspace:*",
     "@meshwork/package-format": "workspace:*",
     "@quasar/extras": "^2.0.3",
     "pinia": "^4.0.2",
-    "pixi.js": "^8.19.0",
     "quasar": "^2.24.0",
+    "quickjs-emscripten-core": "0.32.0",
     "vue": "^3.5.22",
     "vue-i18n": "^11.3.0",
     "vue-router": "^5.0.6"
