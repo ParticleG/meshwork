@@ -1,44 +1,100 @@
-# Meshwork Documentation
+# Meshwork v2
 
-## Status
+Meshwork is an offline package host. The browser installs archives; it never installs an npm dependency on behalf of a guest. A game is not a web route, Vue component, platform approval table entry, or native callback. All five demos have the same authority and use the same loader as an imported application. No registry, account, remote deployment or cloud service is required.
 
-**Current:** G0–G7 are complete; no G8/G9 capability is implemented. Meshwork remains the minimum offline platform in the three-path Bun workspace (`apps/platform-web`, `packages/core`, and `packages/package-format`): browser-free deterministic core semantics version 2; five first-party games with exact app-local rules approvals; square/hex/graph topology; semantic input; internal PixiJS presentation; strict declarative `.nmesh` installation and atomic activation; exact package/approval locks; offline records and recovery; and the supported `@meshwork/package-format@0.1.0` root API and Node CLI.
+## Repository and distribution
 
-Post-G7 usability corrections add timed read-only replay, cross-cell Match Three animation, complete offline shell/icon caching, and Falling Blocks v2 with next-five preview, Hold, and Guideline SRS. The additive catalog has 22 coordinates and retains the original 18 exactly; v1 Falling records still resolve their original rules. See [current demo behavior](./demos.md#current-usability-corrections).
+- `demos/`: real author projects. Each `nmesh.json` describes one independently distributable unit. TypeScript is an authoring language, compiled to an ES module before packing. The browser receives no TypeScript sources from the platform bundle.
+- `packages/package-format`: archive validation, reproducible packing, exact dependency resolution and the public `meshwork-nmesh` CLI. See the [format reference](../packages/package-format/README.md).
+- `packages/core`: optional pure simulation, topology, seeded randomness, grid and scheduler helpers. Authors may compile these into their games. They are not an ambient host API.
+- `apps/platform-web/src/runtime`: package catalog, storage, VM client, permission broker and session driver. The UI only consumes validated scenes and sends semantic inputs.
 
-**Target:** The companion documents define the durable direction for Meshwork: a local-first platform built around runtime-neutral deterministic TypeScript packages, a Quasar/Vue web application, and an internal PixiJS presentation adapter.
+`bun run build` packs the example catalog separately from the shell. Distribute the resulting `.nmesh` files from `apps/platform-web/public/assets/catalog/`. For an update, install an archive at a **new version**; overwriting an installed coordinate with different content is an error. Authoring or installing changes to applications does not require a new platform build. Select dependencies and application files together for an atomic local import, or install dependencies first.
 
-**Optional possibilities:** The [Unfinished Roadmap](./roadmap-future.md) is planning only for explicitly optional, uncommitted G8 and G9 possibilities. No server, registry, restricted interpreter, cloud, multiplayer, native third-party rules, additional SDK/adapter/test-kit extraction, or 1.0 stability promise is accepted, scheduled, implemented, or required. A documented possibility becomes current behavior only after its own gate is separately accepted, implemented, and verified.
+## Package graph
 
-## Intended audience
+The four kinds are `application`, `lib`, `assets` and `template`. Applications are launch roots. A template can be imported and extended, or unpacked and edited. Each dependency **key** is a module import name, mapped to an exact `{ id, version }` coordinate. An author may change a dependency implementation without changing an import site. Dependencies declare their own dependencies. Cycles, missing imports and ambiguous coordinates are not a precedence system. Launch resolves the reachable graph and pins its logical package digests. A digest establishes content identity, not provenance.
 
-These documents are for contributors designing, implementing, reviewing, or maintaining Meshwork. They establish shared boundaries for framework code, the web platform, package handling, rendering, optional server work, and demo-driven verification.
+```json
+{
+  "formatVersion": 2,
+  "package": {
+    "id": "@example/counter",
+    "version": "1.0.0",
+    "kind": "application",
+    "title": "Counter"
+  },
+  "entry": "main.js",
+  "dependencies": {},
+  "permissions": { "network": [], "userData": false }
+}
+```
 
-## Recommended reading order
+Its `main.js` can be as small as:
 
-1. Start with [Architecture](./architecture.md) for the current baseline, target system boundaries, and invariants.
-2. Read [Package System](./package-system.md) for artifact, resolution, persistence, and trust rules.
-3. Read [Platform](./platform.md) for the current G0–G7 offline product, persistence, package and record workflows, input/tick lifecycle, internal PixiJS presentation and projections, production browser policy, and optional backend boundary.
-4. Read [Demos](./demos.md) to understand the behavior and conformance proofs that drive framework design.
-5. Use the [Completed Roadmap](./roadmap.md) for the G0–G7 dependency order and accepted evidence.
-6. Consult the [Unfinished Roadmap](./roadmap-future.md) only for optional, uncommitted G8/G9 planning.
+```js
+export function initial() {
+  return 0;
+}
+export function update(state, input) {
+  return input.type === "action" && input.id === "increment"
+    ? state + 1
+    : state;
+}
+export function view(state) {
+  return {
+    width: 1,
+    height: 1,
+    status: `Count: ${state}`,
+    cells: [{ x: 0, y: 0, text: String(state) }],
+    actions: [{ id: "increment", label: "Add one", key: "Space" }]
+  };
+}
+```
 
-## Companion documents
+## Execution and capabilities
 
-| Document                                  | Status                  | Purpose                                                                                                                                                      |
-| ----------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [Architecture](./architecture.md)         | **Current + Target**    | Records the closed G0–G7 baseline and defines ownership, dependency, runtime, topology, presentation, persistence, extraction, and verification boundaries.  |
-| [Package System](./package-system.md)     | **Current + Target**    | Records the supported package-format mechanics and app-owned installation, trust, activation, persistence, and catalog policy.                               |
-| [Platform](./platform.md)                 | **Current + Target**    | Records the G0–G7 offline library, package/record persistence and recovery, play lifecycle, internal PixiJS renderers/projections, and browser policy.       |
-| [Completed Roadmap](./roadmap.md)         | **G0–G7 Complete**      | Records the completed gate history and accepted evidence through the decision to stop product implementation at G7.                                          |
-| [Unfinished Roadmap](./roadmap-future.md) | **G8/G9 Planning Only** | Records optional, uncommitted G8/G9 possibilities; none is accepted, scheduled, implemented, or required.                                                    |
-| [Demos](./demos.md)                       | **G0–G7 Current**       | Records five app-local gameplay slices plus topology/projection, package/resource, persistence, offline, and completed out-of-tree authoring/loading proofs. |
+JavaScript modules run in QuickJS inside a disposable worker, not the window or the worker's native JavaScript realm. WebAssembly runs inside the worker with checked imports and bounded memory. A worker is a scheduling and termination boundary; it is **not** what prevents a JS module from accessing the browser. No guest receives a DOM node, filesystem, IndexedDB handle, `fetch`, network credentials or host evaluation function. A lib executes with its importing application's authority. Review the whole graph before granting capabilities.
 
-## Living documentation rules
+`initial(seed)`, `update(state, input)` and `view(state)` exchange bounded JSON. Keep authoritative state, including RNG and scheduler state, in the returned data. `view` should be a pure projection. For portable reproducibility, do not use wall time or ambient randomness. A Wasm application exports `memory`, `alloc(len)` and the three application functions. Each function receives `(ptr, len)` for a UTF-8 JSON argument array (`[seed]`, `[state,input]`, or `[state]`) and returns an `i64` encoding the result pointer in the high 32 bits and byte length in the low 32 bits. Numeric Wasm library exports may be imported by other packages. No WASI environment is attached.
 
-- Keep **current**, **target**, and **planned** statements explicit; never describe planned behavior as implemented.
-- Update the relevant companion document when architecture, ownership, interfaces, security boundaries, gates, or acceptance criteria change.
-- Keep links relative and preserve the canonical terminology and workspace paths used across the documentation.
-- Treat these files as the durable source of truth. When a temporary plan is completed, fold its lasting decisions and verified outcome into the appropriate living document instead of accumulating completed plan files.
-- Remove superseded guidance during the same update so contributors encounter one active contract.
-- Promote a target or planned item to current status only after implementation and verification provide evidence for that claim.
+Guest modules use synchronous ES module evaluation. A call exchanges at most 1 MiB of JSON (depth 64, 100,000 items). The worker enforces a JS interrupt and the host terminates a stalled worker independently. Wasm memory must specify a maximum: at most 128 non-shared 64 KiB pages per module. Numeric imports can resolve declared library functions in either language; JSON data is not a callable import. See [`runtime/engine`](../apps/platform-web/src/runtime/engine) for the checked binary interface and graph-wide limits.
+
+For static hosting, preserve the header split in [`production-server.ts`](../apps/platform-web/scripts/production-server.ts): only the guest worker script gets `'wasm-unsafe-eval'`; the document never gets `'unsafe-eval'`. Use a secure context (HTTPS or loopback) for service workers. Distribute the whole generated shell, including its matching `sw.js` and the VM chunks, for offline operation.
+
+| Host capability | Application contract                                                                                                                                                                                                                                                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Input           | Declare labeled actions with keyboard/gamepad bindings; consume `{type:"action",id}` or `{type:"cell",x,y}`.                                                                                                                                                                                                                    |
+| Rendering       | Return `width`, `height`, `cells`, `actions` and `status`. Cells support safe text, color, accessibility labels, pinned image resources and stable keys. `fromX`/`fromY` plus bounded frame sequences animate across cells.                                                                                                     |
+| Scheduling      | Set `tickMs` in the scene to request logical `{type:"tick"}` inputs; omit to suspend. A tick, not a timer callback inside a guest, drives rules.                                                                                                                                                                                |
+| Save and replay | The host records seed, exact pins, inputs, external results and state hashes. A Save replays and verifies the prefix, then enables live input. A Replay opens at the initial scene and verifies each recorded transition without issuing external effects.                                                                      |
+| Network         | Declare exact HTTPS origins (HTTP loopback for local development), then request user consent at launch. Emit a `network` effect with `id`, `url` and optional `method:"POST"`, `value`. Requests omit credentials and referrers, do not follow redirects and cap request/response sizes. Cross-origin servers must permit CORS. |
+| User data       | Declare `userData:true` and obtain session consent. Emit `userData.get` or `userData.set`, including a bounded key and JSON value as appropriate. The store is local and namespaced by the pinned application graph, not a site-wide account.                                                                                   |
+
+An effect result arrives as `{type:"effect",id,value:{ok:true,data}}` or `{type:"effect",id,value:{ok:false,error}}`. Emit effects only on the transition that requests them, then consume the response. Replaying or resuming the recorded prefix does not resend a request or repeat a user-data write. Library permissions do not add to the root's permission declaration. A granted network origin can receive data the app can read; grant only origins and data access you intend to combine.
+
+## Finding and replacing a game rule
+
+Open [`demos/falling-blocks/nmesh.json`](../demos/falling-blocks/nmesh.json). The composition is in the manifest, not in platform registration code:
+
+| Author project                                                              | Responsibility                                                                                                                                 |
+| --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`falling-rotation-centers`](../demos/falling-rotation-centers/src/main.ts) | Tetromino geometry in all four orientations around the piece-specific center.                                                                  |
+| [`falling-srs-kicks`](../demos/falling-srs-kicks/src/main.ts)               | Ordered SRS displacement candidates for each rotation transition and piece family. The application tries the candidates against its own board. |
+| [`falling-preview`](../demos/falling-preview/src/main.ts)                   | Upcoming queue and refill policy; drawing from the queue advances it.                                                                          |
+| [`falling-hold`](../demos/falling-hold/src/main.ts)                         | `canHold` allows one exchange per lock. `exchangeHold` returns the held and incoming pieces; an empty slot draws from the queue.               |
+
+The ES module in the packed app still imports `@meshwork/hold`. It does not contain the implementation of that dependency. In an author project, point that alias at a different exact coordinate and distribute a new app version. The host neither knows nor interprets the words “Hold” and “SRS”.
+
+## Reproducing the external author check
+
+1. Run `bun run build`, then `bun scripts/pack-external-author.ts`. The second command packs seven new archives in a temporary author workspace via the public CLI; it does not rebuild the shell.
+2. Run `bun run --cwd apps/platform-web serve:production`. Open the printed loopback URL online once and wait for the service worker to control the page. Switch the browser offline and reload.
+3. On the import page, select the `.nmesh` files in `dist/external-author-v2/`. The two `@external/falling-blocks` versions share their application bytes. With `1.0.0`, pressing Hold uses up the exchange until the next lock. With `1.1.0`, the same input immediately exchanges the pieces a second time.
+4. Open **External composition probe** without granting any capabilities. Its JS app imports a numeric Wasm library and a template with a transitive JSON asset. The board shows `42`; fetching and local-data actions return a denial.
+5. Turn off browser offline mode and start `bun scripts/serve-external-author-probe.ts`. Reopen the probe, granting only the loopback origin and local data. Fetch returns `loopback-ok`; write then read returns `{"answer":42}`. The probe does not contact any remote service.
+6. To compare Records, make a move in a game and create both record types. Resume the Save and submit a further input. Open the Replay: it starts at the initial board, plays the recorded operations in order and accepts no new game input.
+
+## Compatibility and historical evidence
+
+Format v2 is an intentional break from the declarative v1 approvals, fixed game routes and v1 records. There is no converter or compatibility execution path. Back up an old browser profile before switching if its records still matter to you. Deleting v2 site storage also deletes installed packages, records and user data. The original gates, hashes and future planning are archived in [G0–G7 history](history/g7/README.md); they describe the former system, not the current security or authoring contract.

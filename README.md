@@ -1,11 +1,13 @@
 # Meshwork
 
-Meshwork is a Bun workspace containing the Quasar web platform and the browser-free deterministic core established in G0.
+Meshwork runs independently distributed `.nmesh` applications offline. The web shell understands a package graph and a game-neutral input, scene and effects protocol, not a list of trusted games.
 
 ## Workspace layout
 
-- `apps/platform-web`: the Quasar composition root
-- `packages/core`: the browser-free `@meshwork/core` package
+- `demos/`: independently authored applications, libraries, templates and assets
+- `apps/platform-web`: Quasar browser host, isolated execution engines and local persistence
+- `packages/core`: optional deterministic simulation primitives for authors
+- `packages/package-format`: the `.nmesh` packer, validator, resolver and CLI
 
 ## Requirements
 
@@ -35,7 +37,7 @@ bun run build
 bun run check
 ```
 
-The aggregate check runs the workspace-boundary tests and checker, then the core and web workspace checks in deterministic order.
+For package authoring, runtime contracts, permissions and production verification, see [the v2 guide](docs/README.md). The [G0–G7 archive](docs/history/g7/README.md) describes the retired declarative format, not the current runtime.
 
 ## Reproduce a frozen install and check
 
