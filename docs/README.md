@@ -95,6 +95,10 @@ The ES module in the packed app still imports `@meshwork/hold`. It does not cont
 5. Turn off browser offline mode and start `bun scripts/serve-external-author-probe.ts`. Reopen the probe, granting only the loopback origin and local data. Fetch returns `loopback-ok`; write then read returns `{"answer":42}`. The probe does not contact any remote service.
 6. To compare Records, make a move in a game and create both record types. Resume the Save and submit a further input. Open the Replay: it starts at the initial board, plays the recorded operations in order and accepts no new game input.
 
+## Optional roadmap
+
+Registry and publishing, portable records, cloud saves, replay sharing and authoritative multiplayer are optional, unscheduled candidates. Their prerequisites and decision rules are in the [roadmap](roadmap.md); none is part of the current contract.
+
 ## Compatibility and historical evidence
 
 Format v2 is an intentional break from the declarative v1 approvals, fixed game routes and v1 records. There is no converter or compatibility execution path. Back up an old browser profile before switching if its records still matter to you. Deleting v2 site storage also deletes installed packages, records and user data. The original gates, hashes and future planning are archived in [G0–G7 history](history/g7/README.md); they describe the former system, not the current security or authoring contract.

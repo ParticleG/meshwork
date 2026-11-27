@@ -37,7 +37,7 @@ bun run build
 bun run check
 ```
 
-For package authoring, runtime contracts, permissions and production verification, see [the v2 guide](docs/README.md). The [G0–G7 archive](docs/history/g7/README.md) describes the retired declarative format, not the current runtime.
+For package authoring, runtime contracts, permissions and production verification, see [the v2 guide](docs/README.md). Optional future capabilities are listed in [the roadmap](docs/roadmap.md). The [G0–G7 archive](docs/history/g7/README.md) describes the retired declarative format, not the current runtime.
 
 ## Reproduce a frozen install and check
 
