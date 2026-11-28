@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { extname, join, resolve } from "node:path";
 
 export const BUILD_PRECACHE_MARKER = "/* MESHWORK_BUILD_PRECACHE */";
@@ -199,6 +199,15 @@ export async function finalizeOfflineWorker(
   appRoot = resolve(import.meta.dir, "..")
 ): Promise<void> {
   const distRoot = resolve(appRoot, "dist/spa");
+  const catalog = resolve(distRoot, "assets/catalog");
+  // Even a build without demos must answer the catalog request offline.
+  await mkdir(catalog, { recursive: true });
+  try {
+    await writeFile(join(catalog, "index.json"), "[]\n", { flag: "wx" });
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error && error.code === "EEXIST"))
+      throw error;
+  }
   const assets = await collectShellPrecache(distRoot);
 
   const template = await readFile(resolve(appRoot, "public/sw.js"), "utf8");

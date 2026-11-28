@@ -80,7 +80,7 @@ An effect result arrives as `{type:"effect",id,value:{ok:true,data}}` or `{type:
 In **Records**, choose **Export** on a Save or Replay, then select:
 
 - **Download record only** to move the transcript. The receiving browser must already have the exact application and dependencies installed. A failed import lists missing or mismatched coordinates and logical digests.
-- **Download with packages** to include the full dependency graph. Archive bytes may differ from those originally installed because Meshwork repacks the installed payloads; package content digests must match the record's pins. A bundle cannot replace different content at an installed coordinate.
+- **Download with packages** to include the full dependency graph. Archive bytes may differ from those originally installed because Meshwork repacks the installed payloads; package content digests must match the record's pins. A bundle cannot replace different content at an installed coordinate, including bundled demos on a fresh browser profile.
 
 Open **Records** in the receiving browser, choose the `.nmesh-record` file, and select **Import record**. This works offline once the shell has been cached. Meshwork checks the guest ABI and engine identity, resolves the exact package graph, and replays every input to verify the initial and per-step hashes before committing the record and any bundled packages in one transaction. A Save resumes and accepts new inputs; an imported Replay stays read-only.
 

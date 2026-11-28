@@ -58,6 +58,7 @@ async function seedCatalog() {
   await storage.installArchives(packages, marker);
 }
 let seeded: Promise<void> | undefined;
+// Reserve the catalog's coordinates before any user-supplied archive is committed.
 async function ready() {
   seeded ??= seedCatalog().catch((error: unknown) => {
     seeded = undefined;
@@ -95,7 +96,9 @@ async function readArchives(
   return packages;
 }
 export async function installFiles(files: File[]): Promise<void> {
-  await storage.installArchives(await readArchives(files));
+  const packages = await readArchives(files);
+  await ready();
+  await storage.installArchives(packages);
 }
 export async function removePackage(
   id: string,
@@ -253,10 +256,11 @@ export async function exportRecord(
 export async function importRecord(file: File): Promise<void> {
   const { record, archives } = await readRecordFile(file);
   const bundled = archives.length ? await readArchives(archives) : undefined;
+  await ready();
   const application = resolveApplication(
     record.packageId,
     record.version,
-    bundled ?? (await listPackages()),
+    bundled ?? (await storage.listInstalled()),
     record.pins
   );
   // No bundled archive is installed or visible until the complete transcript verifies.
