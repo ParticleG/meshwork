@@ -44,6 +44,7 @@ declare module 'vue-router/auto-routes' {
       | '//records/(index)'
       | '//records/view'
       | '//replay'
+      | '//settings'
     >,
     '//(index)': RouteRecordInfo<
       '//(index)',
@@ -101,6 +102,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '//settings': RouteRecordInfo<
+      '//settings',
+      '/settings',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/[...path]': RouteRecordInfo<
       '/[...path]',
       '/:path(.*)',
@@ -132,6 +140,7 @@ declare module 'vue-router/auto-routes' {
         | '//records/(index)'
         | '//records/view'
         | '//replay'
+        | '//settings'
       views:
         | 'default'
       pathParamNames:
@@ -196,6 +205,14 @@ declare module 'vue-router/auto-routes' {
     'src/pages/index/replay.vue': {
       routes:
         | '//replay'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/index/settings.vue': {
+      routes:
+        | '//settings'
       views:
         | never
       pathParamNames:

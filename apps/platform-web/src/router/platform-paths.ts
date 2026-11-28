@@ -15,6 +15,11 @@ export function packageDetailsPath(item: ValidatedNmeshPackage): string {
   return `/library/${encodeURIComponent(item.packageDigest)}`;
 }
 
+/** The settings page of an application, for one installed version of it. */
+export function settingsPath(id: string, version: string): string {
+  return `/settings?app=${encodeURIComponent(id)}&version=${encodeURIComponent(version)}`;
+}
+
 export function packagePlayTarget(item: ValidatedNmeshPackage) {
   const { id, version } = item.manifest.package;
   return {
