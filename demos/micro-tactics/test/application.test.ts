@@ -4,11 +4,14 @@ import { initial, update, view, type TacticsGame } from "../src/main";
 
 type Game = BoardApplicationState<TacticsGame>;
 
-const press = (game: Game, id: string) => update(game, { type: "action", id });
+const press = (game: Game, id: string) =>
+  update(game, { type: "press", id, at: 0 });
 const pick = (game: Game, x: number, y: number) =>
-  update(game, { type: "cell", x, y });
+  update(game, { type: "cell", x, y, at: 0 });
 const cell = (game: Game, x: number, y: number) =>
   view(game).cells.find(point => point.x === x && point.y === y);
+const key = (code: string) => [{ device: "key" as const, code }];
+const pad = (button: number) => [{ device: "pad" as const, button }];
 
 test("plays the authored hex map through select, move, strike and end turn", () => {
   const start = initial(17);
@@ -40,10 +43,11 @@ test("plays the authored hex map through select, move, strike and end turn", () 
 
   let replayed = initial(17);
   for (const input of [
-    { type: "cell", x: 0, y: 2 },
-    { type: "cell", x: 2, y: 2 },
-    { type: "cell", x: 8, y: 2 },
-    { type: "action", id: "end-turn" }
+    { type: "cell", x: 0, y: 2, at: 100 },
+    { type: "cell", x: 2, y: 2, at: 200 },
+    { type: "cell", x: 8, y: 2, at: 300 },
+    { type: "press", id: "end-turn", at: 400 },
+    { type: "release", id: "end-turn", at: 450 }
   ] as const)
     replayed = update(JSON.parse(JSON.stringify(replayed)), input);
   expect(replayed).toEqual(ended);
@@ -86,6 +90,23 @@ test("uses graph links, effect selection and ordered area damage in barrage prac
   expect(cell(aim, 2, 2)?.label).toContain(
     "barrage targets beta-center, beta-east, beta-west"
   );
+  expect(
+    view(aim).actions.filter(
+      action => action.id.startsWith("effect:") || action.id === "skip-act"
+    )
+  ).toEqual([
+    {
+      id: "effect:barrage",
+      label: "barrage (selected)",
+      bindings: [key("Digit1"), pad(4)]
+    },
+    {
+      id: "effect:strike",
+      label: "Use strike",
+      bindings: [key("Digit2"), pad(5)]
+    },
+    { id: "skip-act", label: "Skip action", bindings: [key("KeyS"), pad(1)] }
+  ]);
   const single = press(aim, "effect:strike");
   expect(single.game.position).toBe(aim.game.position);
   expect(cell(single, 2, 2)?.label).not.toContain("beta-east");
@@ -96,4 +117,45 @@ test("uses graph links, effect selection and ordered area damage in barrage prac
   ]);
   expect(view(won).actions.map(action => action.id)).not.toContain("end-turn");
   expect(press(won, "end-turn")).toBe(won);
+});
+
+test("opens the configured scenario and declares keyboard and gamepad defaults", () => {
+  const square = initial(3, { scenario: ["square"] });
+  expect(square.game.scenario).toBe("square");
+  expect(view(square)).toMatchObject({ width: 4, height: 3 });
+  expect(initial(3, { scenario: ["moon"] }).game.scenario).toBe("hex");
+  expect(initial(3).game.scenario).toBe("hex");
+  expect(view(square).actions).toEqual([
+    {
+      id: "scenario-hex",
+      label: "Hex skirmish",
+      bindings: [key("KeyH"), pad(12)]
+    },
+    {
+      id: "scenario-graph",
+      label: "Graph barrage",
+      bindings: [key("KeyG"), pad(15)]
+    },
+    {
+      id: "toggle-projection",
+      label: "Isometric view",
+      bindings: [key("KeyP"), pad(2)]
+    },
+    {
+      id: "restart",
+      label: "Restart scenario",
+      bindings: [key("KeyR"), pad(8)]
+    },
+    {
+      id: "toggle-theme",
+      label: "High contrast",
+      bindings: [key("KeyT"), pad(3)]
+    }
+  ]);
+  expect(
+    update(square, { type: "release", id: "toggle-projection", at: 1 })
+  ).toBe(square);
+  expect(press(press(square, "restart"), "scenario-hex").game).toEqual(
+    initial(3).game
+  );
 });

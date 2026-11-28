@@ -1,7 +1,15 @@
+import { wakeDelay } from "@meshwork/autorepeat";
 import { pieceCells, type Piece } from "@meshwork/falling-rotation-centers";
 import { canHold } from "@meshwork/hold";
 import { HEIGHT, WIDTH, dropDistance } from "./mechanics";
-import type { Active, Scene, SceneAction, SceneCell, State } from "./types";
+import type {
+  Active,
+  Control,
+  Scene,
+  SceneAction,
+  SceneCell,
+  State
+} from "./types";
 
 const PIECE_TEXT: Readonly<Record<Piece, string>> = {
   bar: "I",
@@ -23,7 +31,6 @@ const PIECE_COLOR: Readonly<Record<Piece, string>> = {
 };
 const GHOST_COLOR = "#8b949e";
 const FLASH_COLOR = "#ece7d5";
-const TICK_MS = 500;
 const PANEL_LABEL_X = WIDTH + 1;
 const PANEL_PIECE_X = PANEL_LABEL_X + 1;
 const PANEL_PIECE_WIDTH = 4;
@@ -32,28 +39,62 @@ const HOLD_Y = 1;
 const FIRST_NEXT_Y = 5;
 const NEXT_SPACING = 3;
 
+const key = (code: string): readonly Control[] => [{ device: "key", code }];
+const pad = (button: number): readonly Control[] => [{ device: "pad", button }];
+const stick = (axis: number, direction: -1 | 1): readonly Control[] => [
+  { device: "axis", axis, direction }
+];
+const gesture = (
+  name: Extract<Control, { device: "gesture" }>["gesture"]
+): readonly Control[] => [{ device: "gesture", gesture: name }];
+
+// Default bindings; players remap them per application.
 const MOVEMENT_ACTIONS: readonly SceneAction[] = [
-  { id: "move-left", label: "Move left", key: "ArrowLeft", buttons: [14] },
-  { id: "move-right", label: "Move right", key: "ArrowRight", buttons: [15] },
-  { id: "soft-drop", label: "Soft drop", key: "ArrowDown", buttons: [13] },
+  {
+    id: "move-left",
+    label: "Move left",
+    bindings: [key("ArrowLeft"), pad(14), stick(0, -1), gesture("swipe-left")]
+  },
+  {
+    id: "move-right",
+    label: "Move right",
+    bindings: [key("ArrowRight"), pad(15), stick(0, 1), gesture("swipe-right")]
+  },
+  {
+    id: "soft-drop",
+    label: "Soft drop",
+    bindings: [key("ArrowDown"), pad(13), stick(1, 1), gesture("long-press")]
+  },
   {
     id: "rotate-clockwise",
     label: "Rotate clockwise",
-    key: "ArrowUp",
-    keys: ["KeyX"],
-    buttons: [12, 0]
+    bindings: [key("ArrowUp"), key("KeyX"), pad(12), pad(0), gesture("tap")]
   },
   {
     id: "rotate-counterclockwise",
     label: "Rotate counterclockwise",
-    key: "KeyZ",
-    buttons: [2]
+    bindings: [key("KeyZ"), pad(2), gesture("two-finger-tap")]
   },
-  { id: "hard-drop", label: "Hard drop", key: "Space", buttons: [1] }
+  {
+    id: "hard-drop",
+    label: "Hard drop",
+    bindings: [key("Space"), pad(1), gesture("swipe-down")]
+  }
 ];
 const ALL_ACTIONS: readonly SceneAction[] = [
   ...MOVEMENT_ACTIONS,
-  { id: "hold", label: "Hold", key: "KeyC", keys: ["ShiftLeft", "ShiftRight"] }
+  {
+    id: "hold",
+    label: "Hold",
+    bindings: [
+      key("KeyC"),
+      key("ShiftLeft"),
+      key("ShiftRight"),
+      pad(4),
+      pad(5),
+      gesture("swipe-up")
+    ]
+  }
 ];
 
 function addActive(cells: SceneCell[], state: State, active: Active): void {
@@ -73,6 +114,7 @@ function addActive(cells: SceneCell[], state: State, active: Active): void {
       key: `active:${state.spawnCount}:${index}`
     });
     if (
+      state.settings.ghost &&
       distance > 0 &&
       !shape.some(cell => cell.x === block.x && cell.y === block.y + distance)
     ) {
@@ -217,11 +259,7 @@ export function view(state: State): Scene {
       : "unavailable";
   const next = state.next.map(piece => PIECE_TEXT[piece]).join(" ") || "–";
   const playing = state.status === "playing";
-  const heading = !playing
-    ? "Game over · "
-    : active === null
-      ? "Starting · "
-      : "";
+  const heading = playing ? "" : "Game over · ";
   const scene: Scene = {
     width: DISPLAY_WIDTH,
     height: Math.max(HEIGHT, FIRST_NEXT_Y + NEXT_SPACING * state.next.length),
@@ -229,7 +267,13 @@ export function view(state: State): Scene {
     actions: active === null ? [] : holdReady ? ALL_ACTIONS : MOVEMENT_ACTIONS,
     status: `${heading}Score: ${state.score} · Lines: ${state.lines} · Next: ${next} · Hold: ${holdText} (${holdState})`
   };
-  if (playing) scene.tickMs = TICK_MS;
+  // Wake for the next gravity step, lock deadline, or held-action repeat.
+  if (playing && active !== null)
+    scene.wakeMs = wakeDelay(state.now, [
+      state.gravityAt,
+      state.lockAt,
+      ...Object.values(state.repeats)
+    ]);
   if (state.lastLock !== null)
     scene.frames = [lockFrame(cells, state.lastLock)];
   return scene;

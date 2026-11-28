@@ -2,10 +2,21 @@
   "formatVersion": 2,
   "package": {
     "id": "@meshwork/falling-preview",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "kind": "lib",
-    "title": "Falling Blocks Five-Piece Preview"
+    "title": "Falling Blocks Piece Preview"
   },
   "entry": "main.js",
-  "dependencies": {}
+  "dependencies": {},
+  "settings": {
+    "previewCount": {
+      "type": "integer",
+      "label": "Preview pieces",
+      "description": "How many upcoming pieces the preview shows. Applies to the next game.",
+      "category": "gameplay",
+      "minimum": 1,
+      "maximum": 6,
+      "default": 5
+    }
+  }
 }

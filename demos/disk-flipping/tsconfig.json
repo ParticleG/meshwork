@@ -10,5 +10,10 @@
       ]
     }
   },
-  "include": ["src/**/*.ts", "test/**/*.ts", "../disk-rules/test/**/*.ts"]
+  "include": [
+    "src/**/*.ts",
+    "test/**/*.ts",
+    "../disk-rules/test/**/*.ts",
+    "../meshwork-settings.d.ts"
+  ]
 }

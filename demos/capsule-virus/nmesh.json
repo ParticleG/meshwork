@@ -2,12 +2,17 @@
   "formatVersion": 2,
   "package": {
     "id": "@meshwork/capsule-virus",
-    "version": "2.0.0",
+    "version": "3.0.0",
     "kind": "application",
     "title": "Capsule Virus"
   },
+  "abi": 2,
   "entry": "main.js",
   "dependencies": {
+    "@meshwork/autorepeat": {
+      "id": "@meshwork/autorepeat",
+      "version": "1.0.0"
+    },
     "@meshwork/capsule-virus-rules": {
       "id": "@meshwork/capsule-virus-rules",
       "version": "2.0.0"
@@ -15,6 +20,41 @@
     "@meshwork/capsule-virus-assets": {
       "id": "@meshwork/capsule-virus-assets",
       "version": "2.0.0"
+    }
+  },
+  "settings": {
+    "repeatDelay": {
+      "type": "integer",
+      "label": "Auto-repeat delay",
+      "description": "How long a held move waits before it starts repeating.",
+      "category": "controls",
+      "live": true,
+      "minimum": 50,
+      "maximum": 500,
+      "unit": "ms",
+      "default": 170
+    },
+    "repeatInterval": {
+      "type": "integer",
+      "label": "Auto-repeat interval",
+      "description": "Time between repeated moves while a direction is held.",
+      "category": "controls",
+      "live": true,
+      "minimum": 10,
+      "maximum": 200,
+      "unit": "ms",
+      "default": 50
+    },
+    "softDropInterval": {
+      "type": "integer",
+      "label": "Soft drop interval",
+      "description": "Time between rows while soft drop is held.",
+      "category": "controls",
+      "live": true,
+      "minimum": 10,
+      "maximum": 200,
+      "unit": "ms",
+      "default": 50
     }
   }
 }

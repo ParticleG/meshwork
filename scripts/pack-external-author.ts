@@ -1,6 +1,7 @@
 import {
   validateNmeshArchive,
-  type NmeshAuthorManifest
+  type NmeshAuthorManifest,
+  type NmeshSettings
 } from "@meshwork/package-format";
 import {
   copyFile,
@@ -139,6 +140,15 @@ async function main(): Promise<void> {
       },
       { "main.js": await readFile(join(fixtureRoot, "template.js")) }
     );
+    // Settings cover every type; the portrait image and the binary payload
+    // are this package's own default files.
+    const probeSettings: NmeshSettings = await Bun.file(
+      join(fixtureRoot, "probe-settings.json")
+    ).json();
+    const portrait = await readFile(
+      join(fixtureRoot, "portrait.png.hex"),
+      "utf8"
+    );
     await pack(
       "compose-probe",
       {
@@ -149,11 +159,18 @@ async function main(): Promise<void> {
           kind: "application",
           title: "External composition probe"
         },
+        abi: 2,
         entry: "main.js",
         dependencies: { "@probe/math": numeric, "@probe/template": template },
-        permissions: { network: ["http://127.0.0.1:7687"], userData: true }
+        permissions: { network: ["http://127.0.0.1:7687"], userData: true },
+        settings: probeSettings
       },
-      { "main.js": await readFile(join(fixtureRoot, "probe.js")) }
+      {
+        "main.js": await readFile(join(fixtureRoot, "probe.js")),
+        // A 16×16 RGB PNG: a teal disc with a light ring on a dark square.
+        "portrait.png": Buffer.from(portrait.replace(/\s/g, ""), "hex"),
+        "payload.json": await readFile(join(fixtureRoot, "payload.json"))
+      }
     );
     await pack(
       "repeat-hold",
@@ -168,18 +185,20 @@ async function main(): Promise<void> {
 
     const firstPartyName = archiveFilename(
       "@meshwork/game-falling-blocks",
-      "2.0.0"
+      "3.0.0"
     );
     const firstParty = await validateNmeshArchive(
       await readFile(join(catalogRoot, firstPartyName))
     );
+    // The repackaged application keeps its runtime interface and settings.
     const { files, ...author } = firstParty.manifest;
     if (
       author.package.kind !== "application" ||
+      author.abi !== 2 ||
       !author.dependencies[holdAlias]
     )
       throw new Error(
-        `Expected a first-party application declaring ${holdAlias}`
+        `Expected a first-party interface 2 application declaring ${holdAlias}`
       );
     const payload: Record<string, Uint8Array> = Object.create(null);
     for (const name of Object.keys(files))

@@ -133,9 +133,10 @@ export function buildCapsuleVirusFrames(
         break;
       case "capsule-moved":
       case "capsule-rotated":
+        // Keyed cells already glide between scenes. A frame would hold back
+        // input while held moves and soft drops repeat.
         for (const { id, x, y } of event.toCells)
           pieces.set(id, { ...pieces.get(id)!, x, y });
-        frame(event.kind === "capsule-moved" ? 80 : 110);
         break;
       case "capsule-locked":
         for (const cell of event.cells) pieces.set(cell.id, cell);

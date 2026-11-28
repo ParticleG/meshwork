@@ -2,10 +2,11 @@
   "formatVersion": 2,
   "package": {
     "id": "@meshwork/match-three",
-    "version": "2.0.0",
+    "version": "3.0.0",
     "kind": "application",
     "title": "Match Three"
   },
+  "abi": 2,
   "entry": "main.js",
   "dependencies": {
     "@meshwork/match-three-rules": {
@@ -15,6 +16,27 @@
     "@meshwork/match-three-assets": {
       "id": "@meshwork/match-three-assets",
       "version": "2.0.0"
+    }
+  },
+  "settings": {
+    "moveLimit": {
+      "type": "integer",
+      "label": "Moves",
+      "description": "Swaps available to reach the target score.",
+      "category": "gameplay",
+      "minimum": 5,
+      "maximum": 50,
+      "default": 20
+    },
+    "targetScore": {
+      "type": "integer",
+      "label": "Target score",
+      "description": "Score that wins the game.",
+      "category": "gameplay",
+      "minimum": 100,
+      "maximum": 5000,
+      "step": 100,
+      "default": 1000
     }
   }
 }
