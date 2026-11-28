@@ -321,4 +321,18 @@ button:focus-visible,
   min-height: calc(var(--meshwork-space-12) * 2);
   color: var(--meshwork-muted);
 }
+
+/* Surfaces that interpret touches themselves: no panning, zooming, selection or callouts. */
+.meshwork-touch-surface {
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* The box on-screen touch controls are laid out in, in percent: the play overlay and its editor. */
+.meshwork-touch-overlay {
+  position: relative;
+  inline-size: min(100%, 40rem);
+  aspect-ratio: 2 / 1;
+}
 </style>

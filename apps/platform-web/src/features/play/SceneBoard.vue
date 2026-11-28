@@ -8,23 +8,33 @@ import {
   watch
 } from "vue";
 import { useI18n } from "vue-i18n";
-import type { Cell, ImageRef, Input, Scene } from "../../runtime/platform";
-import {
-  gamepadAction,
-  keyboardAction,
-  neighborCell,
-  sampleGamepadButtons
-} from "./scene-controls";
-import { boardArea, drawCells } from "./scene-presentation";
+import type { Control } from "../../input/types";
+import type { Cell, ImageRef, Scene } from "../../runtime/platform";
+import { pointerlessClick } from "./play-input";
+import { neighborCell } from "./scene-controls";
+import { boardArea, drawCells, sceneAnimates } from "./scene-presentation";
 
 const props = defineProps<{
   scene: Scene;
   interactive: boolean;
   blocked: boolean;
   resolveAsset: (image: ImageRef) => string | undefined;
+  /** The binding shown on each action's button, by action id. */
+  hints: ReadonlyMap<string, string>;
+  /** Whether the input profile binds a control; bound arrow keys never move between cells. */
+  isBound: (control: Control) => boolean;
+  /** The board interprets touches itself (gestures are bound), so it never scrolls the page. */
+  touchSurface?: boolean;
+  /** Leaves room below the board for on-screen controls. */
+  compact?: boolean;
 }>();
 const emit = defineEmits<{
-  input: [input: Input];
+  cell: [x: number, y: number];
+  /** An on-screen action button is held by `holder` (one per pointer). */
+  press: [action: string, holder: string];
+  release: [action: string, holder: string];
+  /** A keyboard or assistive activation: a press and its release at once. */
+  activate: [action: string];
   animating: [animating: boolean];
 }>();
 const { t } = useI18n();
@@ -45,16 +55,11 @@ const root = shallowRef<HTMLElement | null>(null);
 const grid = shallowRef<HTMLDivElement | null>(null);
 const activeCell = ref(0);
 const tabCell = computed(() => Math.min(activeCell.value, area.value - 1));
-const boardFocused = ref(false);
-const windowFocused = ref(false);
-const hasGamepadBindings = computed(() =>
-  props.scene.actions.some(action => action.buttons?.length)
-);
 
 watch(
   () => props.scene,
   (scene, _, onCleanup) => {
-    const frames = area.value === 0 ? undefined : scene.frames;
+    const frames = sceneAnimates(scene) ? scene.frames : undefined;
     let timer: number | undefined;
     function showFrame(index: number): void {
       const frame = frames?.[index];
@@ -68,7 +73,7 @@ watch(
       motionMs.value = frame.duration;
       timer = window.setTimeout(() => showFrame(index + 1), frame.duration);
     }
-    if (frames?.length) emit("animating", true);
+    if (frames) emit("animating", true);
     showFrame(0);
     onCleanup(() => window.clearTimeout(timer));
   },
@@ -86,11 +91,11 @@ function cellLabel(index: number): string {
 
 function clickCell(index: number): void {
   if (!props.interactive || props.blocked) return;
-  emit("input", {
-    type: "cell",
-    x: index % props.scene.width,
-    y: Math.floor(index / props.scene.width)
-  });
+  emit(
+    "cell",
+    index % props.scene.width,
+    Math.floor(index / props.scene.width)
+  );
 }
 
 function focusCell(index: number): void {
@@ -99,104 +104,76 @@ function focusCell(index: number): void {
     ?.focus({ preventScroll: true });
 }
 
+/** Arrow keys move between cells unless the profile binds them; bound keys reach the application. */
 function keydown(event: KeyboardEvent): void {
-  if (!props.interactive || event.defaultPrevented) return;
-  const focusedCell =
-    event.target instanceof HTMLElement &&
-    event.target.hasAttribute("data-slot");
-  if ((event.key === " " || event.key === "Enter") && !focusedCell) return;
-  if (event.key === "Enter" && event.shiftKey) return;
-  if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing)
+  if (
+    !props.interactive ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.isComposing ||
+    !(event.target instanceof HTMLElement) ||
+    !event.target.hasAttribute("data-slot")
+  )
     return;
-  const next = focusedCell
-    ? neighborCell(
-        event.key,
-        tabCell.value,
-        props.scene.width,
-        props.scene.height
-      )
-    : undefined;
-  const action =
-    event.shiftKey && next !== undefined
-      ? undefined
-      : keyboardAction(props.scene.actions, event);
-  if (action) {
-    event.preventDefault();
-    if (!props.blocked) emit("input", { type: "action", id: action.id });
-  } else if (next !== undefined) {
-    event.preventDefault();
-    focusCell(next);
+  const next = neighborCell(
+    event.key,
+    tabCell.value,
+    props.scene.width,
+    props.scene.height
+  );
+  if (next === undefined || props.isBound({ device: "key", code: event.code }))
+    return;
+  event.preventDefault();
+  focusCell(next);
+}
+
+/** Action buttons held by pointers, by pointer id: each pointer holds its button until it lifts. */
+const holding = new Map<number, string>();
+const page = new AbortController();
+
+function letGo(event: PointerEvent): void {
+  const action = holding.get(event.pointerId);
+  if (action === undefined) return;
+  holding.delete(event.pointerId);
+  emit("release", action, `pointer:${event.pointerId}`);
+}
+
+function holdAction(action: string, event: PointerEvent): void {
+  if (event.button !== 0) return;
+  // A pointer that never reported lifting starts over.
+  letGo(event);
+  try {
+    if (event.currentTarget instanceof Element)
+      event.currentTarget.setPointerCapture(event.pointerId);
+  } catch {
+    // The pointer is gone already; its release arrives uncaptured.
   }
+  holding.set(event.pointerId, action);
+  emit("press", action, `pointer:${event.pointerId}`);
 }
-
-function leaveBoard(event: FocusEvent): void {
-  boardFocused.value =
-    event.relatedTarget instanceof Node &&
-    (root.value?.contains(event.relatedTarget) ?? false);
-}
-
-function updateFocus(): void {
-  windowFocused.value =
-    document.hasFocus() && document.visibilityState === "visible";
-}
-
-watch(
-  () =>
-    props.interactive &&
-    boardFocused.value &&
-    windowFocused.value &&
-    hasGamepadBindings.value,
-  (polling, _, onCleanup) => {
-    if (!polling || typeof navigator.getGamepads !== "function") return;
-    let before = new Set<number>();
-    let current = new Set<number>();
-    let sampled = false;
-    let handle = requestAnimationFrame(poll);
-    function poll(): void {
-      let pads: ReturnType<typeof navigator.getGamepads>;
-      try {
-        pads = navigator.getGamepads();
-      } catch {
-        return; // Browser policy may disable gamepad access.
-      }
-      sampleGamepadButtons(pads, current);
-      if (sampled && !props.blocked) {
-        const action = gamepadAction(props.scene.actions, current, before);
-        if (action) emit("input", { type: "action", id: action.id });
-      }
-      sampled = true;
-      const retained = before;
-      before = current;
-      current = retained;
-      handle = requestAnimationFrame(poll);
-    }
-    onCleanup(() => cancelAnimationFrame(handle));
-  }
-);
 
 onMounted(() => {
   if (!props.interactive) return;
-  window.addEventListener("focus", updateFocus);
-  window.addEventListener("blur", updateFocus);
-  document.addEventListener("visibilitychange", updateFocus);
-  updateFocus();
+  // Watched page-wide, since a button can leave the scene while a pointer still holds it.
+  for (const type of [
+    "pointerup",
+    "pointercancel",
+    "lostpointercapture"
+  ] as const)
+    window.addEventListener(type, letGo, {
+      capture: true,
+      signal: page.signal
+    });
   focusCell(tabCell.value);
 });
-onBeforeUnmount(() => {
-  window.removeEventListener("focus", updateFocus);
-  window.removeEventListener("blur", updateFocus);
-  document.removeEventListener("visibilitychange", updateFocus);
-});
+onBeforeUnmount(() => page.abort());
+
+defineExpose({ root, grid });
 </script>
 
 <template>
-  <section
-    ref="root"
-    class="meshwork-stack"
-    @focusin="boardFocused = true"
-    @focusout="leaveBoard"
-    @keydown="keydown"
-  >
+  <section ref="root" class="meshwork-stack" @keydown="keydown">
     <p
       class="scene-status text-subtitle1 q-mb-none meshwork-wrap"
       role="status"
@@ -206,6 +183,10 @@ onBeforeUnmount(() => {
       <div
         ref="grid"
         class="scene-grid"
+        :class="{
+          'scene-grid--compact': compact,
+          'meshwork-touch-surface': touchSurface
+        }"
         :aria-label="t('game.board')"
         :aria-describedby="interactive ? 'scene-keyboard-help' : undefined"
         role="group"
@@ -254,9 +235,10 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <template v-if="interactive">
+        <slot />
         <div
           v-if="scene.actions.length > 0"
-          class="row items-center q-gutter-sm"
+          class="row items-center q-gutter-sm meshwork-touch-surface"
           :aria-label="t('game.actions')"
           role="group"
         >
@@ -267,18 +249,13 @@ onBeforeUnmount(() => {
             color="primary"
             no-caps
             :aria-disabled="blocked"
-            @click="
-              !blocked && emit('input', { type: 'action', id: action.id })
-            "
+            @pointerdown="holdAction(action.id, $event)"
+            @click="pointerlessClick($event) && emit('activate', action.id)"
           >
             {{ action.label }}
-            <kbd v-if="action.key ?? action.keys?.[0]" class="q-ml-sm">
-              {{
-                (action.key ?? action.keys?.[0]) === " "
-                  ? "Space"
-                  : (action.key ?? action.keys?.[0])
-              }}
-            </kbd>
+            <kbd v-if="hints.has(action.id)" class="q-ml-sm">{{
+              hints.get(action.id)
+            }}</kbd>
           </q-btn>
         </div>
         <p
@@ -296,12 +273,13 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .scene-grid {
+  --board-height: 72vh;
   position: relative;
   container-type: inline-size;
   inline-size: min(
     100%,
     calc(var(--columns) * 3rem),
-    calc(72vh * var(--columns) / var(--rows))
+    calc(var(--board-height) * var(--columns) / var(--rows))
   );
   aspect-ratio: var(--columns) / var(--rows);
   border: 1px solid var(--meshwork-line);
@@ -311,6 +289,10 @@ onBeforeUnmount(() => {
     linear-gradient(to right, var(--meshwork-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--meshwork-line) 1px, transparent 1px);
   background-size: calc(100% / var(--columns)) calc(100% / var(--rows));
+}
+
+.scene-grid--compact {
+  --board-height: 48vh;
 }
 
 .scene-slots,

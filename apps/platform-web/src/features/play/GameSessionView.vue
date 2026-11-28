@@ -1,14 +1,21 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
+import { settingsPath } from "../../router/platform-paths";
 import ReplayControls from "../records/ReplayControls.vue";
+import SessionSettingsDialog from "../settings/SessionSettingsDialog.vue";
 import SceneBoard from "./SceneBoard.vue";
+import TouchOverlay from "./TouchOverlay.vue";
 import { useGameSession, type SessionTarget } from "./useGameSession";
 
 const props = defineProps<{ target: SessionTarget }>();
 const { t } = useI18n();
 const origins = ref<string[]>([]);
 const userData = ref(false);
+const settingsOpen = ref(false);
+const boardView = useTemplateRef<InstanceType<typeof SceneBoard>>("board");
+const overlayView =
+  useTemplateRef<InstanceType<typeof TouchOverlay>>("overlay");
 const {
   replay,
   title,
@@ -18,27 +25,68 @@ const {
   needsConsent,
   session,
   scene,
+  settings,
+  graph,
+  lockedSettings,
   loading,
   ready,
   opening,
   blocked,
   operating,
-  animating,
+  saving,
+  failed,
   error,
   notice,
   position,
   length,
   playing,
+  speed,
   canStep,
+  profile,
+  hints,
+  touchPressed,
+  touchVisible,
+  touchSurface,
+  motion,
+  motionNeeded,
+  consume,
   load,
   launch,
-  sendInput,
   save,
+  sendCell,
+  applySettings,
+  setAnimating,
+  pressAction,
+  releaseAction,
+  activateAction,
+  activateTouch,
+  enableMotion,
   togglePlayback,
   step,
   restartReplay,
   resolveAsset
-} = useGameSession(props.target);
+} = useGameSession(props.target, {
+  root: computed(() => boardView.value?.root ?? null),
+  board: computed(() => boardView.value?.grid ?? null),
+  overlay: computed(() => overlayView.value?.container ?? null)
+});
+const settingsLink = computed(() =>
+  replay || !coordinate.value
+    ? undefined
+    : settingsPath(coordinate.value.id, coordinate.value.version)
+);
+const motionStatus = computed(() => {
+  switch (motion.value) {
+    case "granted":
+      return t("game.motionGranted");
+    case "denied":
+      return t("game.motionDenied");
+    case "unsupported":
+      return t("game.motionUnsupported");
+    default:
+      return null;
+  }
+});
 </script>
 
 <template>
@@ -84,15 +132,32 @@ const {
 
       <template v-if="scene && session">
         <SceneBoard
+          ref="board"
           :scene="scene"
           :interactive="!replay"
           :blocked="blocked"
           :resolve-asset="resolveAsset"
-          @input="sendInput"
-          @animating="animating = $event"
-        />
+          :hints="hints"
+          :is-bound="consume"
+          :touch-surface="touchSurface"
+          :compact="touchVisible"
+          @cell="sendCell"
+          @press="pressAction"
+          @release="releaseAction"
+          @activate="activateAction"
+          @animating="setAnimating"
+        >
+          <TouchOverlay
+            v-if="touchVisible && profile"
+            ref="overlay"
+            :controls="profile.touch"
+            :pressed="touchPressed"
+            @activate="activateTouch"
+          />
+        </SceneBoard>
         <ReplayControls
           v-if="replay"
+          v-model:speed="speed"
           :position="position"
           :length="length"
           :playing="playing"
@@ -102,28 +167,77 @@ const {
           @step="step"
           @restart="restartReplay"
         />
-        <div
-          v-else
-          class="row q-gutter-sm"
-          :aria-label="t('game.recordActions')"
-        >
-          <q-btn
-            outline
-            color="primary"
-            no-caps
-            :label="t('game.save')"
-            :disable="blocked"
-            @click="save('save')"
+        <template v-else>
+          <div
+            class="row q-gutter-sm"
+            role="group"
+            :aria-label="t('game.recordActions')"
+          >
+            <q-btn
+              outline
+              color="primary"
+              no-caps
+              :label="t('game.save')"
+              :disable="saving || failed"
+              @click="save('save')"
+            />
+            <q-btn
+              outline
+              color="primary"
+              no-caps
+              :label="t('game.saveReplay')"
+              :disable="saving || failed"
+              @click="save('replay')"
+            />
+          </div>
+          <div
+            class="row items-center q-gutter-sm"
+            role="group"
+            :aria-label="t('game.settingsActions')"
+          >
+            <q-btn
+              outline
+              color="primary"
+              no-caps
+              icon="tune"
+              :label="t('game.settings')"
+              :disable="!graph || !settings || failed"
+              @click="settingsOpen = true"
+            />
+            <q-btn
+              v-if="settingsLink"
+              flat
+              color="primary"
+              no-caps
+              :label="t('game.allSettings')"
+              :to="settingsLink"
+            />
+            <q-btn
+              v-if="motionNeeded && motion !== 'granted'"
+              outline
+              color="primary"
+              no-caps
+              icon="screen_rotation"
+              :label="t('game.enableMotion')"
+              :loading="motion === 'pending'"
+              @click="enableMotion"
+            />
+          </div>
+          <p
+            v-if="motionNeeded && motionStatus !== null"
+            class="meshwork-status"
+            role="status"
+            >{{ motionStatus }}</p
+          >
+          <SessionSettingsDialog
+            v-if="graph && settings"
+            v-model="settingsOpen"
+            :graph="graph"
+            :snapshot="settings"
+            :locked="lockedSettings"
+            @apply="applySettings"
           />
-          <q-btn
-            outline
-            color="primary"
-            no-caps
-            :label="t('game.saveReplay')"
-            :disable="blocked"
-            @click="save('replay')"
-          />
-        </div>
+        </template>
       </template>
       <q-card
         v-else-if="!loading && !opening && ready && permissions && needsConsent"

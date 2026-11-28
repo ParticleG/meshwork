@@ -8,29 +8,48 @@ import {
   watchEffect
 } from "vue";
 import { useI18n } from "vue-i18n";
+import { createActiveClock } from "../../input/clock";
+import { createDispatcher } from "../../input/dispatcher";
+import { readLaunchSeed } from "../../router/platform-paths";
 import {
+  applicationGraph,
   listPackages,
   listRecords,
   openRecord,
+  PLATFORM_SETTINGS_LAYER,
   startGame,
   type GameSession,
   type Grants,
+  type HostSettingsChanges,
   type ImageRef,
-  type Input,
   type Scene,
+  type SettingsSnapshot,
   type StoredRecord,
   type ValidatedNmeshPackage
 } from "../../runtime/platform";
-import { readLaunchSeed } from "../../router/platform-paths";
+import { updateAppSettings } from "./app-settings";
 import { selectGrants } from "./permissions";
+import {
+  acceptsInput,
+  mergeSettingValues,
+  replayDelay,
+  settingChanges,
+  wakeDelay,
+  type LiveInput,
+  type LiveSession,
+  type ReplaySpeed
+} from "./play-input";
+import { sceneAnimates } from "./scene-presentation";
+import { useSessionInput, type SessionElements } from "./useSessionInput";
 
 export type SessionTarget =
   | { kind: "application"; id: string; version: string; seed: unknown }
   | { kind: "save" | "replay"; id: string };
 
-const REPLAY_STEP_MS = 500;
-
-export function useGameSession(target: SessionTarget) {
+export function useGameSession(
+  target: SessionTarget,
+  elements: SessionElements
+) {
   const { t } = useI18n();
   const replay = target.kind === "replay";
   const requestedSeed =
@@ -38,21 +57,42 @@ export function useGameSession(target: SessionTarget) {
   const item = shallowRef<ValidatedNmeshPackage | null>(null);
   const record = shallowRef<StoredRecord | null>(null);
   const session = shallowRef<GameSession | null>(null);
+  const live = shallowRef<LiveSession | null>(null);
   const scene = shallowRef<Scene | null>(null);
+  const settings = shallowRef<SettingsSnapshot | null>(null);
+  /** The running application's packages, for the in-game settings dialog. */
+  const graph = shallowRef<readonly ValidatedNmeshPackage[] | null>(null);
   const loading = ref(true);
   const ready = ref(false);
   const opening = ref(false);
+  /** A replay step is in flight. */
   const operating = ref(false);
+  const saving = ref(false);
   const animating = ref(false);
   const failed = ref(false);
   const visible = ref(false);
   const playing = ref(false);
+  const speed = ref<ReplaySpeed>(1);
   const error = ref<string | null>(null);
   const notice = ref<string | null>(null);
   const position = ref(0);
   const length = ref(0);
+  const lastAt = ref(0);
+  const nextAt = ref<number | undefined>(undefined);
+  /** Counts waiting wakes dropped as stale, so the current scene's wake is scheduled again. */
+  const staleWakes = ref(0);
   let disposed = false;
-  let replayDeadline = 0;
+  /** When playback began waiting for the next recorded input, in `performance.now()` time. */
+  let replayFrom = 0;
+
+  const input = useSessionInput({
+    live,
+    scene,
+    elements,
+    onError: message => {
+      error.value = message;
+    }
+  });
 
   const title = computed(
     () =>
@@ -90,13 +130,59 @@ export function useGameSession(target: SessionTarget) {
     scene.value = current.scene;
     position.value = current.position;
     length.value = current.length;
+    lastAt.value = current.lastAt;
+    nextAt.value = current.nextAt;
+    settings.value = current.settings;
   }
 
   function updateVisibility(): void {
     const active = document.visibilityState === "visible";
-    if (active && !visible.value)
-      replayDeadline = performance.now() + REPLAY_STEP_MS;
+    // Back on the page, playback waits for the whole gap again.
+    if (active && !visible.value) replayFrom = performance.now();
     visible.value = active;
+  }
+
+  /** Puts an active clock and an input dispatcher in front of a live session. */
+  function connect(current: GameSession): LiveSession {
+    const dispatcher = createDispatcher<LiveInput>({
+      async deliver(value) {
+        await current.input(value);
+        if (current !== session.value) return false;
+        snapshot(current);
+        return sceneAnimates(current.scene);
+      },
+      accepts(value) {
+        const accepted = acceptsInput(current, value);
+        if (!accepted && value.type === "tick") staleWakes.value++;
+        return accepted;
+      },
+      onError(cause) {
+        if (current !== session.value) return;
+        failed.value = true;
+        error.value =
+          cause instanceof Error ? cause.message : t("game.operationError");
+      }
+    });
+    return {
+      session: current,
+      clock: createActiveClock(current.lastAt),
+      dispatcher
+    };
+  }
+
+  async function loadGraph(): Promise<void> {
+    const root = item.value?.manifest.package;
+    if (!root || graph.value) return;
+    try {
+      const packages = await applicationGraph(root.id, root.version);
+      if (!disposed) graph.value = packages;
+    } catch (cause) {
+      if (!disposed)
+        error.value =
+          cause instanceof Error
+            ? cause.message
+            : t("game.settingsUnavailable");
+    }
   }
 
   async function open(grants: Grants): Promise<void> {
@@ -131,8 +217,11 @@ export function useGameSession(target: SessionTarget) {
       failed.value = false;
       session.value = opened;
       snapshot(opened);
-      if (replay && position.value < length.value) {
-        replayDeadline = performance.now() + REPLAY_STEP_MS;
+      if (opened.mode === "live") {
+        live.value = connect(opened);
+        void loadGraph();
+      } else if (position.value < length.value) {
+        replayFrom = performance.now();
         playing.value = true;
       }
     } catch (cause) {
@@ -179,6 +268,9 @@ export function useGameSession(target: SessionTarget) {
               pkg.version === version
           ) ?? null;
         if (!item.value) throw new Error(t("game.missingPackage"));
+        // Bindings are per application, shared by its versions.
+        await input.loadProfile(id);
+        if (disposed) return;
       }
       ready.value = true;
       if (!needsConsent.value) await launch();
@@ -191,57 +283,97 @@ export function useGameSession(target: SessionTarget) {
     }
   }
 
-  async function run(
-    operation: (current: GameSession) => Promise<void>,
-    stopOnError: boolean
-  ): Promise<boolean> {
-    const current = session.value;
-    if (!current || blocked.value) return false;
-    operating.value = true;
-    try {
-      await operation(current);
-      if (current !== session.value) return false;
-      snapshot(current);
-      return true;
-    } catch (cause) {
-      if (current === session.value) {
-        if (stopOnError) {
-          failed.value = true;
-          playing.value = false;
-        }
-        error.value =
-          cause instanceof Error ? cause.message : t("game.operationError");
-      }
-      return false;
-    } finally {
-      operating.value = false;
-    }
-  }
-
-  async function sendInput(input: Input): Promise<void> {
-    if (session.value?.mode === "live" && input.type !== "effect") {
-      await run(current => current.input(input), true);
-    }
+  function sendCell(x: number, y: number): void {
+    const current = live.value;
+    if (current)
+      current.dispatcher.push({ type: "cell", x, y, at: current.clock.now() });
   }
 
   async function save(kind: StoredRecord["kind"]): Promise<void> {
-    if (session.value?.mode !== "live" || blocked.value) return;
+    const current = live.value;
+    if (!current || saving.value || failed.value) return;
+    saving.value = true;
     error.value = null;
     notice.value = null;
-    if (await run(current => current.save(kind), false)) {
-      notice.value = t(kind === "save" ? "game.saved" : "game.replaySaved");
+    try {
+      // In order with the inputs sent before it.
+      await current.dispatcher.run(() => current.session.save(kind));
+      if (current === live.value)
+        notice.value = t(kind === "save" ? "game.saved" : "game.replaySaved");
+    } catch (cause) {
+      if (current === live.value)
+        error.value =
+          cause instanceof Error ? cause.message : t("game.operationError");
+    } finally {
+      saving.value = false;
     }
   }
 
+  /** Sends settings changed in the in-game dialog as one input and keeps them for later games. */
+  function applySettings(changes: HostSettingsChanges): void {
+    const current = live.value;
+    const root = item.value?.manifest.package;
+    const packages = graph.value;
+    const changed = settingChanges(changes);
+    if (!current || !root || !packages || !changed || failed.value) return;
+    error.value = null;
+    notice.value = null;
+    if (
+      !current.dispatcher.push({
+        type: "settings",
+        at: current.clock.now(),
+        changes: changed
+      })
+    ) {
+      error.value = t("game.settingsBusy");
+      return;
+    }
+    notice.value = t("game.settingsApplied");
+    updateAppSettings(root.id, stored => ({
+      ...stored,
+      values: mergeSettingValues(
+        stored.values,
+        changed,
+        packages.map(({ manifest }) => manifest.package),
+        PLATFORM_SETTINGS_LAYER.locked
+      )
+    })).catch(() => {
+      if (!disposed) error.value = t("game.settingsSaveError");
+    });
+  }
+
+  /** Mirrors the board's frame playback; a live dispatcher holds inputs back meanwhile. */
+  function setAnimating(value: boolean): void {
+    animating.value = value;
+    live.value?.dispatcher.setAnimating(value);
+  }
+
   async function advance(): Promise<void> {
-    if (canStep.value) await run(current => current.next(), true);
+    const current = session.value;
+    if (!current || !canStep.value) return;
+    operating.value = true;
+    try {
+      await current.next();
+      if (current !== session.value) return;
+      snapshot(current);
+      replayFrom = performance.now();
+    } catch (cause) {
+      if (current === session.value) {
+        failed.value = true;
+        playing.value = false;
+        error.value =
+          cause instanceof Error ? cause.message : t("game.operationError");
+      }
+    } finally {
+      operating.value = false;
+    }
     if (position.value >= length.value) playing.value = false;
   }
 
   function togglePlayback(): void {
     if (playing.value) playing.value = false;
     else if (canStep.value) {
-      replayDeadline = performance.now() + REPLAY_STEP_MS;
+      replayFrom = performance.now();
       playing.value = true;
     }
   }
@@ -253,9 +385,14 @@ export function useGameSession(target: SessionTarget) {
 
   function close(): void {
     const current = session.value;
+    const connected = live.value;
     session.value = null;
+    live.value = null;
     scene.value = null;
+    settings.value = null;
     animating.value = false;
+    connected?.dispatcher.dispose();
+    connected?.clock.dispose();
     current?.close();
   }
 
@@ -270,32 +407,37 @@ export function useGameSession(target: SessionTarget) {
     return session.value?.assetUrl(image);
   }
 
-  // Stable cadence: a busy render or request can skip a tick, but never sends a backlog.
-  const liveInterval = computed(() =>
-    visible.value && !failed.value && session.value?.mode === "live"
-      ? scene.value?.tickMs
-      : undefined
+  // A scene's wake arrives once active time reaches it. A newer scene replaces it, and a late
+  // timer sends one tick, never a backlog.
+  watch(
+    [live, scene, lastAt, visible, failed, staleWakes],
+    ([current, shown, from, active, broken], _, onCleanup) => {
+      if (!current || !shown || !active || broken) return;
+      let timer: number | undefined;
+      const wake = (): void => {
+        const now = current.clock.now();
+        const delay = wakeDelay(shown.wakeMs, from, now);
+        if (delay === undefined) return;
+        if (delay > 0) timer = window.setTimeout(wake, delay);
+        else current.dispatcher.push({ type: "tick", at: now });
+      };
+      wake();
+      onCleanup(() => window.clearTimeout(timer));
+    }
   );
-  watch(liveInterval, (interval, _, onCleanup) => {
-    if (interval === undefined || !Number.isFinite(interval) || interval < 16)
-      return;
-    const handle = window.setInterval(
-      () => void sendInput({ type: "tick" }),
-      interval
-    );
-    onCleanup(() => window.clearInterval(handle));
-  });
 
-  // Playback consumes recorded inputs only, after the prior scene's frames have completed.
+  // Playback follows the recorded pace, and never before the previous scene's frames complete.
   watchEffect(
     onCleanup => {
       if (!playing.value || !visible.value || !canStep.value) return;
+      const delay = replayDelay(
+        lastAt.value,
+        nextAt.value ?? lastAt.value,
+        speed.value
+      );
       const handle = window.setTimeout(
-        () => {
-          replayDeadline = performance.now() + REPLAY_STEP_MS;
-          void advance();
-        },
-        Math.max(0, replayDeadline - performance.now())
+        () => void advance(),
+        Math.max(0, replayFrom + delay - performance.now())
       );
       onCleanup(() => window.clearTimeout(handle));
     },
@@ -322,22 +464,42 @@ export function useGameSession(target: SessionTarget) {
     needsConsent,
     session,
     scene,
+    settings,
+    graph,
+    lockedSettings: PLATFORM_SETTINGS_LAYER.locked,
     loading,
     ready,
     opening,
     blocked,
     operating,
-    animating,
+    saving,
+    failed,
     error,
     notice,
     position,
     length,
     playing,
+    speed,
     canStep,
+    profile: input.profile,
+    hints: input.hints,
+    touchPressed: input.touchPressed,
+    touchVisible: input.touchVisible,
+    touchSurface: input.touchSurface,
+    motion: input.motion,
+    motionNeeded: input.motionNeeded,
+    consume: input.consume,
     load,
     launch,
-    sendInput,
     save,
+    sendCell,
+    applySettings,
+    setAnimating,
+    pressAction: input.pressAction,
+    releaseAction: input.releaseAction,
+    activateAction: input.activateAction,
+    activateTouch: input.activateTouch,
+    enableMotion: input.enableMotion,
     togglePlayback,
     step,
     restartReplay,

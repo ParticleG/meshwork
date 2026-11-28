@@ -1,3 +1,5 @@
+import settings from "./settings";
+
 export default {
   nav: {
     apps: "Apps",
@@ -80,12 +82,30 @@ export default {
     cell: "Column {column}, row {row}",
     labelledCell: "{label} — column {column}, row {row}",
     keyboardHint:
-      "Press Enter to select a focused cell and use the arrow keys to move between cells. If the application uses those keys, hold Shift to control the board instead.",
+      "While the board has focus, the keys, buttons and gestures bound to actions control the application. The arrow keys move between cells when no action uses them, and Enter selects the focused cell. Change bindings in All settings.",
+    touchControls: "Touch controls",
     recordActions: "Record actions",
     save: "Save game",
     saveReplay: "Save replay",
     saved: "Game saved to Records.",
-    replaySaved: "Replay saved to Records."
+    replaySaved: "Replay saved to Records.",
+    settingsActions: "Settings and controls",
+    settings: "Settings",
+    allSettings: "All settings",
+    settingsApplied: "Settings applied.",
+    settingsBusy:
+      "The settings were not applied because the board was busy. Apply them again.",
+    settingsSaveError:
+      "The settings apply to this game but could not be kept for later games.",
+    settingsUnavailable: "Settings are not available for this game.",
+    profileSaveError:
+      "Controls for new actions work in this game but could not be saved.",
+    enableMotion: "Enable motion controls",
+    motionGranted: "Motion controls are on.",
+    motionDenied:
+      "Motion access was not granted, so tilt and shake controls stay off.",
+    motionUnsupported:
+      "This device does not report motion, so tilt and shake controls stay off."
   },
   records: {
     title: "Saves and replays",
@@ -109,12 +129,15 @@ export default {
     controls: "Replay controls",
     progressLabel: "Replay progress",
     description:
-      "Read-only playback. Playback advances through the recorded inputs.",
+      "Read-only playback at the recorded pace. Pauses longer than 3 seconds are shortened.",
     progress: "{position} of {length} recorded inputs",
     complete: "Replay complete",
     play: "Play replay",
     pause: "Pause replay",
     step: "Next input",
-    restart: "Restart replay"
-  }
+    restart: "Restart replay",
+    speed: "Speed",
+    speedValue: "{speed}×"
+  },
+  settings
 };
