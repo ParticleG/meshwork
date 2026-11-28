@@ -4,7 +4,7 @@ import packageMetadata from "../package.json" with { type: "json" };
 describe("tarball metadata contract", () => {
   test("declares the supported unstable package surface", () => {
     expect(packageMetadata.name).toBe("@meshwork/package-format");
-    expect(packageMetadata.version).toBe("0.2.0");
+    expect(packageMetadata.version).toBe("0.3.0");
     expect(packageMetadata.type).toBe("module");
     expect(packageMetadata.exports).toEqual({
       ".": { types: "./dist/index.d.ts", import: "./dist/index.js" }

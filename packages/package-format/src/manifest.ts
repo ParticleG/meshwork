@@ -1,5 +1,6 @@
 import { canonicalHash } from "./canonical.js";
-import { isSafeJsonObjectKey } from "./strict-json.js";
+import { checkSettingDefaultFiles, validateNmeshSettings } from "./settings.js";
+import { isSafeJsonObjectKey, isWellFormedText } from "./strict-json.js";
 import {
   NMESH_FORMAT_VERSION,
   PACKAGE_DIGEST_DOMAIN,
@@ -32,6 +33,8 @@ export const AUTHOR_MANIFEST_FILE = "nmesh.json";
 export const ARCHIVE_MANIFEST_FILE = "manifest.json";
 
 const AUTHOR_FIELDS = ["formatVersion", "package", "entry", "dependencies"];
+const OPTIONAL_FIELDS = ["abi", "permissions", "settings"];
+export const NMESH_MAX_ABI = 65_535;
 const PACKAGE_ID = /^@[a-z0-9][a-z0-9_-]*\/[a-z0-9][a-z0-9_-]*$/;
 const VERSION =
   /^(0|[1-9][0-9]{0,15})\.(0|[1-9][0-9]{0,15})\.(0|[1-9][0-9]{0,15})$/;
@@ -58,19 +61,6 @@ function keys(
       fail(`unknown field ${key}`);
   for (const key of required)
     if (!Object.hasOwn(value, key)) fail(`missing field ${key}`);
-}
-function isWellFormedText(value: string): boolean {
-  for (let index = 0; index < value.length; index += 1) {
-    const codeUnit = value.charCodeAt(index);
-    if (codeUnit >= 0xd800 && codeUnit <= 0xdbff) {
-      const next = value.charCodeAt(index + 1);
-      if (!(next >= 0xdc00 && next <= 0xdfff)) return false;
-      index += 1;
-    } else if (codeUnit >= 0xdc00 && codeUnit <= 0xdfff) {
-      return false;
-    }
-  }
-  return true;
 }
 
 function text(value: unknown, field: string, maximum: number): string {
@@ -123,10 +113,9 @@ export function payloadMediaType(
   if (folded === AUTHOR_MANIFEST_FILE || folded === ARCHIVE_MANIFEST_FILE)
     fail(`file ${path} is a reserved manifest path`);
   if (path.endsWith(".json")) return "application/json";
-  if (kind === "assets") {
-    if (path.endsWith(".png")) return "image/png";
-    if (path.endsWith(".webp")) return "image/webp";
-  } else {
+  if (path.endsWith(".png")) return "image/png";
+  if (path.endsWith(".webp")) return "image/webp";
+  if (kind !== "assets") {
     if (path.endsWith(".js")) return "text/javascript";
     if (path.endsWith(".wasm")) return "application/wasm";
   }
@@ -307,22 +296,43 @@ function authorManifest(value: Record<string, unknown>): NmeshAuthorManifest {
       : entry !== "main.js" && entry !== "main.wasm"
   )
     fail(`invalid entry for ${pkg.kind} package`);
-  const manifest: NmeshAuthorManifest = {
+  const manifest: {
+    -readonly [K in keyof NmeshAuthorManifest]: NmeshAuthorManifest[K];
+  } = {
     formatVersion: NMESH_FORMAT_VERSION,
     package: pkg,
     entry: entry as NmeshEntry,
     dependencies: dependencies(value.dependencies, pkg)
   };
-  return Object.hasOwn(value, "permissions")
-    ? { ...manifest, permissions: permissions(value.permissions) }
-    : manifest;
+  if (pkg.kind === "application") {
+    if (
+      !Number.isSafeInteger(value.abi) ||
+      (value.abi as number) < 1 ||
+      (value.abi as number) > NMESH_MAX_ABI
+    )
+      fail(`abi must be an integer between 1 and ${NMESH_MAX_ABI}`);
+    manifest.abi = value.abi as number;
+  } else if (Object.hasOwn(value, "abi")) {
+    fail(`abi is only allowed for application packages`);
+  }
+  if (Object.hasOwn(value, "permissions"))
+    manifest.permissions = permissions(value.permissions);
+  if (Object.hasOwn(value, "settings")) {
+    if (
+      pkg.kind === "assets" ||
+      (pkg.kind !== "application" && entry === "main.wasm")
+    )
+      fail(`settings are not allowed for this ${pkg.kind} package`);
+    manifest.settings = validateNmeshSettings(value.settings);
+  }
+  return manifest;
 }
 
 export function validateNmeshAuthorManifest(
   value: unknown
 ): NmeshAuthorManifest {
   const root = manifestObject(value);
-  keys(root, AUTHOR_FIELDS, ["permissions"]);
+  keys(root, AUTHOR_FIELDS, OPTIONAL_FIELDS);
   return Object.freeze(authorManifest(root));
 }
 
@@ -333,12 +343,13 @@ export function completeNmeshManifest(
   const fs = files(value, author.package.kind);
   if (!Object.hasOwn(fs, author.entry))
     fail(`entry ${author.entry} does not reference a listed file`);
+  if (author.settings) checkSettingDefaultFiles(author.settings, fs);
   return Object.freeze({ ...author, files: fs });
 }
 
 export function validateNmeshManifest(value: unknown): NmeshManifest {
   const root = manifestObject(value);
-  keys(root, [...AUTHOR_FIELDS, "files"], ["permissions"]);
+  keys(root, [...AUTHOR_FIELDS, "files"], OPTIONAL_FIELDS);
   return completeNmeshManifest(authorManifest(root), root.files);
 }
 

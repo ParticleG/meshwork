@@ -107,6 +107,12 @@ export async function validateNmeshArchive(
       get: () => Uint8Array.from(content)
     });
   }
+  for (const [name, spec] of Object.entries(manifest.settings ?? {})) {
+    if (spec.type !== "image" || spec.default === undefined) continue;
+    const image = images[spec.default];
+    if (!image || image.width > spec.maxWidth || image.height > spec.maxHeight)
+      fail(`setting ${name} default image exceeds its maximum dimensions`);
+  }
   options.signal?.throwIfAborted();
   return Object.freeze({
     manifest,

@@ -1,7 +1,7 @@
 # @meshwork/package-format
 
 Strict `.nmesh` v2 validation, deterministic authoring, and exact dependency
-resolution for Meshwork. Library version `0.2.0` supports v2 only; v1 archives
+resolution for Meshwork. Library version `0.3.0` supports v2 only; v1 archives
 and author descriptors are rejected. The `0.x` API and CLI are unstable.
 
 ## Author a package
@@ -18,6 +18,7 @@ already-built payload files:
     "kind": "application",
     "title": "Board"
   },
+  "abi": 2,
   "entry": "main.js",
   "dependencies": {
     "controls": { "id": "@example/controls", "version": "2.1.0" }
@@ -25,19 +26,42 @@ already-built payload files:
   "permissions": {
     "network": ["https://example.org"],
     "userData": true
+  },
+  "settings": {
+    "repeatDelay": {
+      "type": "integer",
+      "label": "Repeat delay",
+      "category": "controls",
+      "live": true,
+      "minimum": 50,
+      "maximum": 500,
+      "step": 10,
+      "unit": "ms",
+      "default": 170
+    },
+    "boardFace": {
+      "type": "image",
+      "label": "Board face",
+      "category": "display",
+      "maxBytes": 262144,
+      "maxWidth": 512,
+      "maxHeight": 512,
+      "default": "images/face.png"
+    }
   }
 }
 ```
 
-`title` and `permissions` are optional. IDs use lowercase `@scope/name` and
-versions use exact `major.minor.patch` without ranges or prereleases. Each bare
-import specifier can refer to any exact package coordinate, including through
-an alias. Dependency declarations do not grant permissions.
+`title`, `permissions` and `settings` are optional. IDs use lowercase
+`@scope/name` and versions use exact `major.minor.patch` without ranges or
+prereleases. Each bare import specifier can refer to any exact package
+coordinate, including through an alias. Dependency declarations do not grant
+permissions.
 
-| Kind                             | Root entry               | Supplemental files       |
-| -------------------------------- | ------------------------ | ------------------------ |
-| `application`, `lib`, `template` | `main.js` or `main.wasm` | `.js`, `.wasm`, `.json`  |
-| `assets`                         | `data.json`              | `.json`, `.png`, `.webp` |
+| Kind                             | Root entry               | Supplemental files                       |
+| -------------------------------- | ------------------------ | ---------------------------------------- |
+| `application`, `lib`, `template` | `main.js` or `main.wasm` | `.js`, `.wasm`, `.json`, `.png`, `.webp` |
+| `assets`                         | `data.json`              | `.json`, `.png`, `.webp`                 |
 
 Paths are normalized relative ASCII paths. The format validates JavaScript
 UTF-8, WebAssembly magic/version, strict JSON, and image signatures and
@@ -53,6 +77,45 @@ that table or either descriptor as a payload file. The archive rejects
 unlisted content, duplicate and case-colliding paths, unsafe ZIP features,
 corruption, and entries exceeding its quotas. The raw archive limit is
 32 MiB; the uncompressed ZIP limit is 128 MiB with up to 255 payload files.
+
+### Runtime interface
+
+`abi` is the guest runtime interface an application targets. It is required
+for `application` packages and forbidden for every other kind, and must be an
+integer from 1 to 65535. The format does not know which interfaces a host
+supports; hosts reject applications whose `abi` they do not implement.
+
+### Settings
+
+`settings` declares typed, user-configurable values. It is allowed for
+`application` packages and for `lib` and `template` packages with a `main.js`
+entry; it is forbidden for `assets` packages and for `main.wasm` libraries and
+templates. At most 64 keys are allowed, each matching
+`^[a-z][A-Za-z0-9]{0,31}$`. Every spec has:
+
+- `type`: one of the types below.
+- `label`: 1 to 80 UTF-16 code units; optional `description` up to 512.
+- `category`: `gameplay`, `controls`, `display`, `audio`, `accessibility` or
+  `other`. Hosts group settings by category.
+- optional `live`: `true` when the value may change during a running session
+  (default `false`).
+
+Unknown fields are rejected, and every `default` must satisfy its own spec.
+
+| Type      | Fields                                                                                                                                                                                                                                                                                       |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `boolean` | `default`: boolean                                                                                                                                                                                                                                                                           |
+| `integer` | `minimum` ≤ `maximum` (safe integers), optional `step` (positive integer, default 1), optional `unit` (≤ 16), `default` within bounds and on the step grid counted from `minimum`                                                                                                            |
+| `number`  | finite `minimum` ≤ `maximum`, optional positive `step`, optional `unit`, `default` within bounds; with a `step`, `(default - minimum) / step` must be within 1e-9 of an integer                                                                                                              |
+| `string`  | `maxLength` (1 to 1024), optional `pattern` (≤ 256, a Unicode `RegExp` matched against the whole value), optional `multiline` (line breaks are rejected unless `true`), `default` string                                                                                                     |
+| `choice`  | `options` (1 to 64 `{ value, label }`, unique values matching `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`), `minItems` (0 to option count), `maxItems` (1 to option count, ≥ `minItems`), `default`: distinct option values in declaration order. Use `minItems: 1, maxItems: 1` for a single choice |
+| `json`    | `maxBytes` (1 to 65536), `default`: any JSON value whose canonical UTF-8 encoding fits in `maxBytes`                                                                                                                                                                                         |
+| `image`   | `maxBytes` (1 to 1048576), `maxWidth` and `maxHeight` (1 to 4096), optional `default`: a PNG or WebP file of this package within `maxBytes` and the maximum dimensions                                                                                                                       |
+| `binary`  | `maxBytes` (1 to 262144), optional informative `mediaType` (1 to 128), optional `default`: any file of this package within `maxBytes`                                                                                                                                                        |
+
+Image and binary `default` paths are checked against the complete `files`
+table when packing and when validating an archive. Without a default, an image
+or binary setting has no value until a user provides one.
 
 ## API
 
@@ -75,6 +138,12 @@ Use the ESM package root `@meshwork/package-format` in a browser or Node.js.
   both digests must match. Different versions of a package may coexist.
 - `validateNmeshManifest(value)`, `computePackageDigest(manifest)`, and
   `parseStrictJson(bytes, options?)` expose validation and digest primitives.
+- `checkSettingValue(spec, value): boolean` validates a value for a
+  `boolean`, `integer`, `number`, `string`, `choice` or `json` setting with the
+  same rules as its `default`. It returns `false` for `image` and `binary`
+  settings, whose values hosts validate themselves.
+  `NMESH_SETTING_CATEGORIES` and `NMESH_SETTINGS_MAX_KEYS` expose the setting
+  limits.
 
 `packageDigest` identifies the normalized v2 manifest and payload digests;
 `archiveDigest` identifies exact ZIP bytes. An installer validates bytes and
@@ -108,7 +177,7 @@ bun run --cwd packages/package-format artifact
 ```
 
 `artifact` builds and packs the public npm tarball. Install it in another
-project with `bun add /path/to/meshwork-package-format-0.2.0.tgz`. Only the
+project with `bun add /path/to/meshwork-package-format-0.3.0.tgz`. Only the
 root module, its declarations, the CLI and package metadata, README and license
 are distributed. Internal ZIP, image, serialization and hashing helpers are
 not exported.
