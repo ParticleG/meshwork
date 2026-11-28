@@ -12,6 +12,7 @@ async function application(network: string[], userData: boolean) {
         kind: "application",
         version: "1.0.0"
       },
+      abi: 2,
       entry: "main.js",
       dependencies: {},
       permissions: { network, userData }

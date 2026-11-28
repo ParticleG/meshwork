@@ -8,7 +8,7 @@ import {
 // references to primitives private so that guest prototype mutations cannot change it.
 export const QUICKJS_BOOTSTRAP = `(() => {
   "use strict";
-  const { defineProperty, getOwnPropertyDescriptor, getPrototypeOf, hasOwn, prototype } = Object;
+  const { defineProperty, freeze, getOwnPropertyDescriptor, getPrototypeOf, hasOwn, prototype } = Object;
   const { stringify, parse } = JSON;
   const { apply, ownKeys } = Reflect;
   const { isArray } = Array;
@@ -93,5 +93,15 @@ export const QUICKJS_BOOTSTRAP = `(() => {
       error !== null && typeof error === "object" ? getOwnPropertyDescriptor(error, "message")?.value : undefined;
     return typeof message === "string" ? apply(slice, message, [0, 384]) : "";
   }
-  return { run, describe, narrowBigInt: BigInt.asIntN };
+
+  // Parsed JSON has only own data properties, so freezing cannot reach guest code.
+  function frozen(value) {
+    if (value !== null && typeof value === "object") {
+      const keys = ownKeys(value);
+      for (let i = 0; i < keys.length; i++) frozen(value[keys[i]]);
+      freeze(value);
+    }
+    return value;
+  }
+  return { run, describe, settings: encoded => frozen(parse(encoded)), narrowBigInt: BigInt.asIntN };
 })()`;

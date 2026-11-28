@@ -4,13 +4,15 @@ import { moduleType } from "./module-graph";
 import {
   coordinate,
   encodeGuestArguments,
+  encodeGuestValue,
   GUEST_BOOT_TIMEOUT_MS,
   GUEST_CALL_TIMEOUT_MS,
   type EnginePackage,
   type Guest,
   type GuestOperation,
   type GuestRequest,
-  type GuestResponse
+  type GuestResponse,
+  type GuestSettingsSnapshot
 } from "./protocol";
 
 const MAX_PACKAGES = 64;
@@ -66,6 +68,7 @@ interface PendingRequest {
 export async function createGuestClient(
   graph: readonly ValidatedNmeshPackage[],
   root: ValidatedNmeshPackage,
+  settings: GuestSettingsSnapshot,
   createWorker: () => Worker
 ): Promise<Guest> {
   const { id, version, kind } = root.manifest.package;
@@ -82,6 +85,7 @@ export async function createGuestClient(
     throw new Error("Guest root must be an application in the resolved graph");
   }
   const packages = packageModules(graph);
+  const encodedSettings = encodeGuestValue(settings);
   const worker = createWorker();
   const pending = new Map<number, PendingRequest>();
   let nextId = 0;
@@ -155,24 +159,45 @@ export async function createGuestClient(
 
   async function call(
     operation: GuestOperation,
-    args: readonly JsonValue[]
+    args: readonly JsonValue[],
+    changes?: JsonValue
   ): Promise<JsonValue> {
     if (closed) throw closed;
     const bytes = encodeGuestArguments(args);
+    const encoded =
+      changes === undefined ? undefined : encodeGuestValue(changes);
     return request(
-      { id: ++nextId, kind: "call", operation, args: bytes },
+      {
+        id: ++nextId,
+        kind: "call",
+        operation,
+        args: bytes,
+        ...(encoded ? { changes: encoded } : {})
+      },
       GUEST_CALL_TIMEOUT_MS,
-      [bytes.buffer]
+      encoded ? [bytes.buffer, encoded.buffer] : [bytes.buffer]
     );
   }
 
   await request(
-    { id: ++nextId, kind: "start", packages, root: rootKey },
-    GUEST_BOOT_TIMEOUT_MS
+    {
+      id: ++nextId,
+      kind: "start",
+      packages,
+      root: rootKey,
+      settings: encodedSettings
+    },
+    GUEST_BOOT_TIMEOUT_MS,
+    [encodedSettings.buffer]
   );
   return {
     initial: seed => call("initial", [seed]),
-    update: (state, input) => call("update", [state, input]),
+    update: (state, input) =>
+      call(
+        "update",
+        [state, input],
+        input.type === "settings" ? input.changes : undefined
+      ),
     view: state => call("view", [state]),
     close: () => stop(new Error("Guest is closed"))
   };

@@ -7,6 +7,7 @@ import {
   type NmeshPackageKind,
   type ValidatedNmeshPackage
 } from "@meshwork/package-format";
+import type { GuestSettingsSnapshot } from "../src/runtime/engine/protocol";
 import { createGuestClient } from "../src/runtime/engine/transport";
 
 const encoder = new TextEncoder();
@@ -24,6 +25,7 @@ export async function guestPackage(
     manifest: {
       formatVersion: 2,
       package: { id: `@engine/${name}`, version, kind },
+      ...(kind === "application" ? { abi: 2 } : {}),
       entry,
       dependencies
     },
@@ -43,11 +45,13 @@ export async function guestPackage(
 
 export function openGuest(
   root: ValidatedNmeshPackage,
-  installed: readonly ValidatedNmeshPackage[] = []
+  installed: readonly ValidatedNmeshPackage[] = [],
+  settings: GuestSettingsSnapshot = {}
 ) {
   return createGuestClient(
     resolvePackages(root, installed),
     root,
+    settings,
     () =>
       new Worker(
         new URL("../src/runtime/engine/guest-worker.ts", import.meta.url),
@@ -141,6 +145,9 @@ interface ApplicationOptions {
   readonly initial?: readonly number[];
 }
 
+/** An `initial` body returning `(i64(ptr) << 32) | i64(len)`, its own request JSON. */
+export const echoRequest = [0x20, 0, 0xad, 0x42, 32, 0x86, 0x20, 1, 0xad, 0x84];
+
 export function wasmApplication({
   imports = [],
   memory = [1, 1, 1],
@@ -177,7 +184,7 @@ export function wasmApplication({
       fnExport("view", firstLocal + 3)
     ]),
     section(10, [
-      // One reusable request buffer at address 0. Tests pass single-digit JSON numbers.
+      // One reusable request buffer at address 0. Tests pass single-digit seeds and states.
       body([0x41, 0]),
       // result[0] = ascii(import_n(...import_1(digit(input[1]))))
       body(
@@ -202,7 +209,8 @@ export function wasmApplication({
           ...result
         ]
       ),
-      // result[0] = ascii(digit(input[1]) + digit(input[3]))
+      // result[0] = ascii(digit(input[1]) + digit(input[len - 3])): the state digit
+      // plus the single-digit `at` that ends the input, as in `[6,{…,"at":1}]`.
       body([
         0x41,
         32,
@@ -213,9 +221,15 @@ export function wasmApplication({
         1,
         0x20,
         0,
+        0x20,
+        1,
+        0x6a,
+        0x41,
+        3,
+        0x6b,
         0x2d,
         0,
-        3,
+        0,
         0x41,
         48,
         0x6b,

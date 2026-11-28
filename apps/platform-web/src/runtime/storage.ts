@@ -1,12 +1,15 @@
 import { assertJsonValue, type JsonValue } from "@meshwork/core";
 import type { ValidatedNmeshPackage } from "@meshwork/package-format";
+import type { InputProfile } from "../input/types";
 import type { SessionRecord } from "./session";
+import type { StoredSettingValue } from "./settings";
 
 const DATABASE_NAME = "meshwork-runtime-v2";
 const PACKAGES = "packages";
 const RECORDS = "records";
 const CATALOG_MARKERS = "catalog-markers";
 const USER_DATA = "user-data";
+const APP_SETTINGS = "app-settings";
 const IDENTITY = "identity";
 const REFERENCES = "references";
 const IDENTITY_PATH = [
@@ -37,6 +40,16 @@ interface UserUsage {
   bytes: number;
 }
 
+/** One application's user settings, shared by all of its versions. */
+export type AppSettings = {
+  /** Root application package id. */
+  application: string;
+  /** Values by package id, then setting key; they cover the application's dependencies too. */
+  values: { [packageId: string]: { [key: string]: StoredSettingValue } };
+  /** Absent until stored; defaults derive from the application's declared bindings. */
+  input?: InputProfile;
+};
+
 function requestResult<T>(request: IDBRequest<T>): Promise<T> {
   const { promise, resolve, reject } = Promise.withResolvers<T>();
   request.onsuccess = () => resolve(request.result);
@@ -46,19 +59,23 @@ function requestResult<T>(request: IDBRequest<T>): Promise<T> {
 }
 
 function openDatabase(): Promise<IDBDatabase> {
-  const opening = indexedDB.open(DATABASE_NAME, 1);
-  opening.onupgradeneeded = () => {
+  const opening = indexedDB.open(DATABASE_NAME, 2);
+  opening.onupgradeneeded = ({ oldVersion }) => {
     const db = opening.result;
-    // Including the digest in the key lets identity lookups avoid cloning the archive.
-    const packages = db.createObjectStore(PACKAGES, {
-      keyPath: [...IDENTITY_PATH, "archive.packageDigest"]
-    });
-    packages.createIndex(IDENTITY, IDENTITY_PATH, { unique: true });
-    packages.createIndex(REFERENCES, "references", { multiEntry: true });
-    const records = db.createObjectStore(RECORDS, { keyPath: "record.id" });
-    records.createIndex(REFERENCES, "references", { multiEntry: true });
-    db.createObjectStore(CATALOG_MARKERS);
-    db.createObjectStore(USER_DATA);
+    if (oldVersion < 1) {
+      // Including the digest in the key lets identity lookups avoid cloning the archive.
+      const packages = db.createObjectStore(PACKAGES, {
+        keyPath: [...IDENTITY_PATH, "archive.packageDigest"]
+      });
+      packages.createIndex(IDENTITY, IDENTITY_PATH, { unique: true });
+      packages.createIndex(REFERENCES, "references", { multiEntry: true });
+      const records = db.createObjectStore(RECORDS, { keyPath: "record.id" });
+      records.createIndex(REFERENCES, "references", { multiEntry: true });
+      db.createObjectStore(CATALOG_MARKERS);
+      db.createObjectStore(USER_DATA);
+    }
+    if (oldVersion < 2)
+      db.createObjectStore(APP_SETTINGS, { keyPath: "application" });
   };
   return requestResult(opening);
 }
@@ -236,6 +253,28 @@ export function putEntry(record: SessionRecord): Promise<void> {
 export function deleteEntry(id: string): Promise<void> {
   return withTransaction(RECORDS, "readwrite", async transaction => {
     await requestResult(transaction.objectStore(RECORDS).delete(id));
+  });
+}
+
+export function readAppSettings(id: string): Promise<AppSettings | undefined> {
+  return withTransaction(APP_SETTINGS, "readonly", transaction =>
+    requestResult(
+      transaction.objectStore(APP_SETTINGS).get(id) as IDBRequest<
+        AppSettings | undefined
+      >
+    )
+  );
+}
+
+export function writeAppSettings(value: AppSettings): Promise<void> {
+  return withTransaction(APP_SETTINGS, "readwrite", async transaction => {
+    await requestResult(transaction.objectStore(APP_SETTINGS).put(value));
+  });
+}
+
+export function deleteAppSettings(id: string): Promise<void> {
+  return withTransaction(APP_SETTINGS, "readwrite", async transaction => {
+    await requestResult(transaction.objectStore(APP_SETTINGS).delete(id));
   });
 }
 

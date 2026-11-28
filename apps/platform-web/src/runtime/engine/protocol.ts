@@ -3,6 +3,7 @@ import {
   parseStrictJson,
   type ValidatedNmeshPackage
 } from "@meshwork/package-format";
+import type { GuestSettingValue, Input } from "../scene";
 
 export const GUEST_OPERATIONS = ["initial", "update", "view"] as const;
 export type GuestOperation = (typeof GUEST_OPERATIONS)[number];
@@ -13,9 +14,21 @@ export const GUEST_JSON_MAX_ITEMS = 100_000;
 export const GUEST_BOOT_TIMEOUT_MS = 6_000;
 export const GUEST_CALL_TIMEOUT_MS = 1_000;
 
+/**
+ * Guest-visible settings keyed by package coordinate, then by setting key. It
+ * holds every declared key; settings inputs can change only those keys.
+ */
+export type GuestSettingsSnapshot = {
+  readonly [coordinate: string]: {
+    readonly [key: string]: GuestSettingValue;
+  };
+};
+
 export interface Guest {
+  /** The guest receives `initial(seed, rootSettings)`. */
   initial(seed: number): Promise<JsonValue>;
-  update(state: JsonValue, input: JsonValue): Promise<JsonValue>;
+  /** A settings input's changes apply before the guest's `update` runs. */
+  update(state: JsonValue, input: Input): Promise<JsonValue>;
   view(state: JsonValue): Promise<unknown>;
   close(): void;
 }
@@ -34,12 +47,16 @@ export type GuestRequest =
       readonly kind: "start";
       readonly packages: readonly EnginePackage[];
       readonly root: string;
+      /** The encoded GuestSettingsSnapshot. */
+      readonly settings: Uint8Array<ArrayBuffer>;
     }
   | {
       readonly id: number;
       readonly kind: "call";
       readonly operation: GuestOperation;
       readonly args: Uint8Array<ArrayBuffer>;
+      /** The encoded changes of an update's settings input, applied before the call. */
+      readonly changes?: Uint8Array<ArrayBuffer>;
     };
 
 export type GuestResponse =
@@ -76,8 +93,10 @@ export function decodeGuestJson(bytes: Uint8Array): JsonValue {
   });
 }
 
-export function encodeGuestArguments(
-  args: readonly JsonValue[]
+// `start` is the nesting level of `json` itself.
+function encodeBounded(
+  json: JsonValue,
+  start: number
 ): Uint8Array<ArrayBuffer> {
   let items = 0;
   let characters = 0;
@@ -105,7 +124,19 @@ export function encodeGuestArguments(
       if (property && "value" in property) bound(property.value, depth + 1);
     }
   }
-  bound(args, -1); // The operation's argument tuple does not consume a value's nesting level.
-  assertJsonValue(args);
-  return encodeGuestJson(JSON.stringify(args));
+  bound(json, start);
+  assertJsonValue(json);
+  return encodeGuestJson(JSON.stringify(json));
+}
+
+/** Encodes one JSON value within the guest JSON limits. */
+export function encodeGuestValue(value: JsonValue): Uint8Array<ArrayBuffer> {
+  return encodeBounded(value, 0);
+}
+
+export function encodeGuestArguments(
+  args: readonly JsonValue[]
+): Uint8Array<ArrayBuffer> {
+  // The operation's argument tuple does not consume a value's nesting level.
+  return encodeBounded(args, -1);
 }

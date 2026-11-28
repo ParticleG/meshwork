@@ -13,11 +13,52 @@ import {
   type SessionRecord,
   type StoredRecord
 } from "./session";
+import {
+  checkSnapshot,
+  resolveSettings,
+  toGuestSettings,
+  type PlatformSettingsLayer
+} from "./settings";
 import * as storage from "./storage";
 export type { Grants } from "./capabilities";
-export type { ValidatedNmeshPackage } from "@meshwork/package-format";
-export type { Action, Cell, Frame, ImageRef, Input, Scene } from "./scene";
-export type { GameSession, StoredRecord } from "./session";
+export type {
+  NmeshSettingSpec,
+  NmeshSettings,
+  ValidatedNmeshPackage
+} from "@meshwork/package-format";
+export type {
+  Action,
+  Binding,
+  Cell,
+  Frame,
+  Gesture,
+  GuestControl,
+  GuestSettingValue,
+  ImageRef,
+  Input,
+  Scene
+} from "./scene";
+export type { GameSession, HostInput, StoredRecord } from "./session";
+export { checkStoredValue, createBlobValue, resolveSettings } from "./settings";
+export type {
+  BlobSettingValue,
+  HostSettingsChanges,
+  PackageSettingValues,
+  PlatformSettingsLayer,
+  SettingsSnapshot,
+  StoredSettingValue
+} from "./settings";
+export {
+  deleteAppSettings,
+  readAppSettings,
+  writeAppSettings,
+  type AppSettings
+} from "./storage";
+
+/** The guest interface version this host implements. */
+export const HOST_ABI = 2;
+/** The reserved platform layer: no remote source exists yet, so it supplies and locks nothing. */
+export const PLATFORM_SETTINGS_LAYER: PlatformSettingsLayer = Object.freeze({});
 
 const catalogPath = "/assets/catalog/";
 async function seedCatalog() {
@@ -99,6 +140,23 @@ export async function listRecords(): Promise<StoredRecord[]> {
   );
 }
 export const removeRecord = storage.deleteEntry;
+async function installedApplication(id: string, version: string) {
+  const installed = await listPackages();
+  const root = installed.find(
+    p => p.manifest.package.id === id && p.manifest.package.version === version
+  );
+  if (!root || root.manifest.package.kind !== "application")
+    throw new Error("Application is not installed");
+  return { root, installed };
+}
+/** The package graph an application launches with, resolved without starting it. */
+export async function applicationGraph(
+  id: string,
+  version: string
+): Promise<ValidatedNmeshPackage[]> {
+  const { root, installed } = await installedApplication(id, version);
+  return resolvePackages(root, installed);
+}
 async function launch(
   id: string,
   version: string,
@@ -108,12 +166,12 @@ async function launch(
 ): Promise<GameSession> {
   if (!Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff)
     throw new Error("Seed must be an unsigned 32-bit integer");
-  const installed = await listPackages();
-  const root = installed.find(
-    p => p.manifest.package.id === id && p.manifest.package.version === version
-  );
-  if (!root || root.manifest.package.kind !== "application")
-    throw new Error("Application is not installed");
+  const { root, installed } = await installedApplication(id, version);
+  const { abi } = root.manifest;
+  if (abi !== HOST_ABI)
+    throw new Error(
+      `This application targets runtime interface ${abi ?? 1}; this platform supports interface ${HOST_ABI}`
+    );
   const graph = resolvePackages(root, installed);
   const pins = graph.map(p => ({
     id: p.manifest.package.id,
@@ -123,14 +181,29 @@ async function launch(
   const namespace = canonicalHash({ root: root.packageDigest, pins });
   if (record && canonicalHash(record.pins) !== canonicalHash(pins))
     throw new Error("Record requires a different package graph");
+  if (record && !checkSnapshot(graph, record.settings))
+    throw new Error("Record settings do not match its packages");
+  // A record keeps its own settings; a new game takes the user's current values.
+  const settings =
+    record?.settings ??
+    resolveSettings(
+      graph,
+      PLATFORM_SETTINGS_LAYER,
+      (await storage.readAppSettings(id))?.values ?? {}
+    );
   const controller = new AbortController();
-  const guest = await createGuest(graph, root);
+  const guest = await createGuest(
+    graph,
+    root,
+    toGuestSettings(settings, graph)
+  );
   return createGameSession({
     guest,
     root,
     graph,
     pins,
     seed,
+    settings,
     controller,
     ...(record ? { record } : {}),
     execute: createBroker(
