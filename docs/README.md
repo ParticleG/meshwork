@@ -75,6 +75,21 @@ For Vercel, use the repository root as the project root. [`vercel.ts`](../vercel
 
 An effect result arrives as `{type:"effect",id,value:{ok:true,data}}` or `{type:"effect",id,value:{ok:false,error}}`. Emit effects only on the transition that requests them, then consume the response. Replaying or resuming the recorded prefix does not resend a request or repeat a user-data write. Library permissions do not add to the root's permission declaration. A granted network origin can receive data the app can read; grant only origins and data access you intend to combine.
 
+## Exporting and importing records
+
+In **Records**, choose **Export** on a Save or Replay, then select:
+
+- **Download record only** to move the transcript. The receiving browser must already have the exact application and dependencies installed. A failed import lists missing or mismatched coordinates and logical digests.
+- **Download with packages** to include the full dependency graph. Archive bytes may differ from those originally installed because Meshwork repacks the installed payloads; package content digests must match the record's pins. A bundle cannot replace different content at an installed coordinate.
+
+Open **Records** in the receiving browser, choose the `.nmesh-record` file, and select **Import record**. This works offline once the shell has been cached. Meshwork checks the guest ABI and engine identity, resolves the exact package graph, and replays every input to verify the initial and per-step hashes before committing the record and any bundled packages in one transaction. A Save resumes and accepts new inputs; an imported Replay stays read-only.
+
+**Share record files only with intended recipients.** Files are not encrypted or signed and may contain recorded network responses and user-data values. Verification checks consistency, not authorship. It uses the recorded results without calling the network or reading or writing user data. Neither grants nor the user-data store are exported. After resuming a Save, any new effect uses the receiving browser's own data and permissions.
+
+The file starts with ASCII `NMRC` and a four-byte unsigned big-endian UTF-8 JSON length. Its version-1 transcript stores the runtime identity, kind, timestamp, application coordinate, seed, exact logical package pins, initial hash and steps. Effect payloads retain their guest-visible key order. A bundle appends one four-byte unsigned big-endian length plus one `.nmesh` archive for each pin. Limits: 16 MiB for the transcript, 128 MiB for the file and for expanded package payloads, 64 packages, 100,000 steps and a 60-second verification budget. The receiving browser assigns a new local record ID; import never overwrites an existing record.
+
+New local records store the ABI and engine identity. A local v2 record created before those fields existed can still be opened and is exportable only if its complete transcript verifies on the current runtime. Pre-v2 records are not supported.
+
 ## Finding and replacing a game rule
 
 Open [`demos/falling-blocks/nmesh.json`](../demos/falling-blocks/nmesh.json). The composition is in the manifest, not in platform registration code:
@@ -99,7 +114,7 @@ The ES module in the packed app still imports `@meshwork/hold`. It does not cont
 
 ## Optional roadmap
 
-Registry and publishing, portable records, cloud saves, replay sharing and authoritative multiplayer are optional, unscheduled candidates. Their prerequisites and decision rules are in the [roadmap](roadmap.md); none is part of the current contract.
+Registry and publishing, cloud saves, replay sharing links and authoritative multiplayer are optional, unscheduled candidates. Their prerequisites and decision rules are in the [roadmap](roadmap.md); none is part of the current contract.
 
 ## Compatibility and historical evidence
 

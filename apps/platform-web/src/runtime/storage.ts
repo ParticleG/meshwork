@@ -111,6 +111,30 @@ export function listInstalled(): Promise<ValidatedNmeshPackage[]> {
   });
 }
 
+async function addArchives(
+  packages: IDBObjectStore,
+  pkgs: readonly ValidatedNmeshPackage[]
+): Promise<void> {
+  for (const archive of pkgs) {
+    const { id, version } = archive.manifest.package;
+    const existing = await findPackageKey(packages, [id, version]);
+    if (existing !== undefined) {
+      if (existing[2] !== archive.packageDigest)
+        throw new Error(
+          `Package ${id}@${version} is already installed with a different digest`
+        );
+      continue;
+    }
+    const row: PackageRow = {
+      archive,
+      references: Object.values(archive.manifest.dependencies).map(
+        dependency => [dependency.id, dependency.version]
+      )
+    };
+    await requestResult(packages.add(row));
+  }
+}
+
 export function installArchives(
   pkgs: readonly ValidatedNmeshPackage[],
   catalogMarker?: string
@@ -119,25 +143,7 @@ export function installArchives(
     catalogMarker === undefined ? PACKAGES : [PACKAGES, CATALOG_MARKERS],
     "readwrite",
     async transaction => {
-      const packages = transaction.objectStore(PACKAGES);
-      for (const archive of pkgs) {
-        const { id, version } = archive.manifest.package;
-        const existing = await findPackageKey(packages, [id, version]);
-        if (existing !== undefined) {
-          if (existing[2] !== archive.packageDigest)
-            throw new Error(
-              `Package ${id}@${version} is already installed with a different digest`
-            );
-          continue;
-        }
-        const row: PackageRow = {
-          archive,
-          references: Object.values(archive.manifest.dependencies).map(
-            dependency => [dependency.id, dependency.version]
-          )
-        };
-        await requestResult(packages.add(row));
-      }
+      await addArchives(transaction.objectStore(PACKAGES), pkgs);
       if (catalogMarker !== undefined)
         await requestResult(
           transaction.objectStore(CATALOG_MARKERS).put(true, catalogMarker)
@@ -205,12 +211,16 @@ export function readEntry(id: string): Promise<SessionRecord> {
   });
 }
 
-export function putEntry(record: SessionRecord): Promise<void> {
+export function putEntry(
+  record: SessionRecord,
+  pkgs?: readonly ValidatedNmeshPackage[]
+): Promise<void> {
   return withTransaction(
     [PACKAGES, RECORDS],
     "readwrite",
     async transaction => {
       const packages = transaction.objectStore(PACKAGES);
+      if (pkgs) await addArchives(packages, pkgs);
       const pins = record.pins.map(({ id, version, digest }): PackageKey => [
         id,
         version,
@@ -220,8 +230,8 @@ export function putEntry(record: SessionRecord): Promise<void> {
         record,
         references: pins.map(([id, version]) => [id, version])
       };
-      // IndexedDB snapshots the record here; a failed pin check aborts this write.
-      await requestResult(transaction.objectStore(RECORDS).put(row));
+      // Snapshot a new record; a failed pin check aborts both writes.
+      await requestResult(transaction.objectStore(RECORDS).add(row));
       for (const [id, version, digest] of pins) {
         const installed = await findPackageKey(packages, [id, version]);
         if (installed === undefined || installed[2] !== digest)

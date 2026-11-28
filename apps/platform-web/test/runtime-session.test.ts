@@ -44,7 +44,10 @@ test("a replay advances from seed one step at a time, a save resumes, neither re
         },
         async update(state: JsonValue, input: Input) {
           if (input.type === "action") return -1;
-          if (input.type === "effect") return input.value;
+          if (input.type === "effect") {
+            const value = input.value as { data: number };
+            return value.data;
+          }
           return Number(state) + 1;
         },
         async view(state) {
@@ -66,7 +69,7 @@ test("a replay advances from seed one step at a time, a save resumes, neither re
       },
       async execute() {
         requests++;
-        return 10;
+        return { ok: true, data: 10 };
       },
       async persist(r) {
         records.push(r);
@@ -97,6 +100,23 @@ test("a replay advances from seed one step at a time, a save resumes, neither re
   const corrupt = structuredClone(records[1]!);
   corrupt.steps[0]!.hash = "different";
   await assertRejects(open(corrupt), /Replay diverged at input 1/);
+
+  const incomplete = structuredClone(records[0]!);
+  incomplete.steps.splice(1);
+  const truncatedReplay = await open(incomplete);
+  await assertRejects(truncatedReplay.next(), /ends before all effect results/);
+
+  const outOfOrder = structuredClone(records[0]!);
+  const effect = outOfOrder.steps[1]!.input;
+  if (effect.type !== "effect") throw new Error("Expected a recorded effect");
+  effect.id = "wrong-id";
+  const wrongReplay = await open(outOfOrder);
+  await wrongReplay.next();
+  await assertRejects(
+    wrongReplay.next(),
+    /Unexpected effect at record input 2/
+  );
+  expect(requests).toBe(1);
 });
 
 test("only bounded board geometry and literal colors may enter the host scene", () => {

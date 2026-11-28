@@ -1,5 +1,6 @@
 import { canonicalHash, type JsonValue } from "@meshwork/core";
 import type { ValidatedNmeshPackage } from "@meshwork/package-format";
+import { RECORD_RUNTIME } from "./engine/identity";
 import {
   readScene,
   type Effect,
@@ -16,9 +17,12 @@ export type StoredRecord = {
   packageId: string;
   version: string;
 };
+export const MAX_RECORD_STEPS = 100_000;
 export type Pin = { id: string; version: string; digest: string };
-type Step = { input: Input; hash: string };
+export type Step = { input: Input; hash: string };
 export type SessionRecord = StoredRecord & {
+  guestAbiVersion?: number;
+  engineIdentity?: string;
   seed: number;
   pins: Pin[];
   initialHash: string;
@@ -52,6 +56,27 @@ interface SessionOptions {
   persist(record: SessionRecord): Promise<void>;
   controller: AbortController;
 }
+const MAX_EFFECT_CHAIN = 32;
+
+function assertSceneInput(
+  scene: Scene,
+  input: Exclude<Input, { type: "effect" }>
+) {
+  if (
+    input.type === "cell" &&
+    (!Number.isInteger(input.x) ||
+      !Number.isInteger(input.y) ||
+      input.x < 0 ||
+      input.x >= scene.width ||
+      input.y < 0 ||
+      input.y >= scene.height)
+  )
+    throw new Error("Cell outside the board");
+  if (input.type === "action" && !scene.actions.some(a => a.id === input.id))
+    throw new Error("Unknown scene action");
+  if (input.type === "tick" && !scene.tickMs)
+    throw new Error("No scheduled tick");
+}
 
 /** Replay drives the same VM as live play, including view calls, but never invokes a host effect. */
 export async function createGameSession(
@@ -74,6 +99,8 @@ export async function createGameSession(
       throw new Error("Initial state no longer matches this record");
     let scene = readScene(await guest.view(state));
     const steps = record?.steps.slice() ?? [];
+    const pendingEffects = [...(record ? (scene.effects ?? []) : [])];
+    let effectCount = pendingEffects.length;
     let position = 0;
     let busy = false;
     async function exclusive(fn: () => Promise<void>) {
@@ -87,7 +114,7 @@ export async function createGameSession(
       }
     }
     async function advance(input: Input, expected?: Step) {
-      if (!expected && steps.length >= 100000)
+      if (!expected && steps.length >= MAX_RECORD_STEPS)
         throw new Error("Session input limit reached");
       try {
         const updated = await guest.update(state, input);
@@ -105,11 +132,31 @@ export async function createGameSession(
         throw error;
       }
     }
+    async function advanceRecorded(step: Step) {
+      const input = step.input;
+      if (input.type === "effect") {
+        if (input.id !== pendingEffects.shift()?.id)
+          throw new Error(`Unexpected effect at record input ${position + 1}`);
+      } else {
+        if (pendingEffects.length)
+          throw new Error(`Missing effect before record input ${position + 1}`);
+        assertSceneInput(scene, input);
+        effectCount = 0;
+      }
+      await advance(input, step);
+      const effects = scene.effects ?? [];
+      effectCount += effects.length;
+      pendingEffects.push(...effects);
+      if (effectCount > MAX_EFFECT_CHAIN)
+        throw new Error("Application effect chain exceeds the limit");
+      if (position === steps.length && pendingEffects.length)
+        throw new Error("Record ends before all effect results");
+    }
     async function deliverEffects() {
       // Effects are commands emitted on a transition, not polling subscriptions.
       const queue = [...(scene.effects ?? [])];
       for (let i = 0; i < queue.length; i++) {
-        if (queue.length > 32) {
+        if (queue.length > MAX_EFFECT_CHAIN) {
           close();
           throw new Error("Application effect chain exceeds the limit");
         }
@@ -121,8 +168,12 @@ export async function createGameSession(
       }
     }
     if (!record) await deliverEffects();
-    else if (mode === "live")
-      for (const step of steps) await advance(step.input, step);
+    else {
+      if (steps.length === 0 && pendingEffects.length)
+        throw new Error("Record ends before all effect results");
+      if (mode === "live")
+        for (const step of steps) await advanceRecorded(step);
+    }
     const identity = opts.root.manifest.package;
     return {
       mode,
@@ -141,23 +192,7 @@ export async function createGameSession(
         return exclusive(async () => {
           if (mode !== "live" || value.type === "effect")
             throw new Error("Input is not allowed");
-          if (
-            value.type === "cell" &&
-            (!Number.isInteger(value.x) ||
-              !Number.isInteger(value.y) ||
-              value.x < 0 ||
-              value.x >= scene.width ||
-              value.y < 0 ||
-              value.y >= scene.height)
-          )
-            throw new Error("Cell outside the board");
-          if (
-            value.type === "action" &&
-            !scene.actions.some(a => a.id === value.id)
-          )
-            throw new Error("Unknown scene action");
-          if (value.type === "tick" && !scene.tickMs)
-            throw new Error("No scheduled tick");
+          assertSceneInput(scene, value);
           await advance(value);
           await deliverEffects();
         });
@@ -166,13 +201,20 @@ export async function createGameSession(
         return exclusive(async () => {
           if (mode !== "replay") throw new Error("Session is not a replay");
           const step = steps[position];
-          if (step) await advance(step.input, step);
+          if (!step) return;
+          try {
+            await advanceRecorded(step);
+          } catch (error) {
+            close();
+            throw error;
+          }
         });
       },
       save(kind) {
         return exclusive(async () => {
           if (mode !== "live") throw new Error("Replay is read-only");
           await opts.persist({
+            ...RECORD_RUNTIME,
             id: crypto.randomUUID(),
             title: identity.title ?? identity.id,
             kind,

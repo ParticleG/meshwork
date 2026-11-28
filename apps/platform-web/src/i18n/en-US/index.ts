@@ -100,6 +100,21 @@ export default {
     noReplays: "No saved replays.",
     resume: "Resume save",
     watch: "Watch replay",
+    fileLabel: "Choose a .nmesh-record file",
+    import: "Import record",
+    importHint:
+      "A bundle installs its included application and dependencies after verification. For a record-only file, install the exact packages first. Verification does not repeat recorded network or user-data operations.",
+    invalidFile: "Choose a .nmesh-record file.",
+    importError: "Could not import this record.",
+    verifying: "Verifying recorded inputs…",
+    imported: "Record imported.",
+    export: "Export",
+    exportHint:
+      "The file may contain recorded network responses or local user-data values. Share it only with people you trust. Export with packages also includes executable application code and dependencies.",
+    exportOnly: "Download record only",
+    exportBundle: "Download with packages",
+    exporting: "Preparing download…",
+    exportError: "Could not export this record.",
     removeHint: "Permanently remove this record from this browser?",
     removeConfirm: "Remove record",
     removeError: "Could not remove this record."

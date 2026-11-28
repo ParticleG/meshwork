@@ -1,6 +1,6 @@
 # Meshwork Optional Roadmap
 
-**Status:** Optional, uncommitted, and unscheduled. Nothing in this file is accepted, implemented, required, or promised.
+**Status:** Future capabilities are optional and unscheduled. [Portable records](README.md#exporting-and-importing-records) are implemented; other capabilities below are not accepted or promised.
 
 The baseline is the current [v2 package host](README.md): offline `.nmesh` installation, an isolated JavaScript/WebAssembly guest engine, brokered network and user-data effects, and local Saves and Replays. This file replaces the [archived G8/G9 plan](history/g7/roadmap-future.md), which assumed declarative packages and app-local native rules. Each capability below is a separate selection. None starts automatically.
 
@@ -10,8 +10,8 @@ The baseline is the current [v2 package host](README.md): offline `.nmesh` insta
 | ------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | G8A — Registry and publishing               | Candidate | Packages now carry executable JS/Wasm, so a registry becomes a supply-chain boundary rather than a resource catalog.                                                                                               |
 | G8B — Platform-owned restricted interpreter | Retired   | The v2 engine already runs JS in QuickJS and Wasm in a worker with heap, time, module, memory, and JSON bounds and no ambient host access. See [Execution and capabilities](README.md#execution-and-capabilities). |
-| G9A — Cloud saves                           | Candidate | Depends on a portable record format, which does not exist yet.                                                                                                                                                     |
-| G9B — Replay sharing                        | Candidate | Same dependency. Sharing a record file offline may meet the outcome without a server.                                                                                                                              |
+| G9A — Cloud saves                           | Candidate | Could transport the existing portable record file; ownership, revisions and restore remain unimplemented.                                                                                                          |
+| G9B — Replay sharing                        | Candidate | Offline file sharing already works. A hosted link needs a separate justification.                                                                                                                                  |
 | G9C — Authoritative multiplayer             | Candidate | The old rules-extraction step is unnecessary because rules already ship as packages. A server would run the same pinned graph, which requires a headless host and a multiplayer guest ABI.                         |
 
 ## Decision rules
@@ -28,22 +28,20 @@ The baseline is the current [v2 package host](README.md): offline `.nmesh` insta
 
 These facts about the current implementation constrain cloud saves, replay sharing, and multiplayer:
 
-- Records exist only in the `meshwork-runtime-v2` IndexedDB database. There is no export or import format.
-- A record stores the seed, exact pins (`id`, `version`, `digest`), the initial state hash, and each input with its resulting state hash. It does not identify the guest ABI or engine build (QuickJS release, Wasm limits). An engine change surfaces only as a hash mismatch during replay, not as an explicit incompatibility.
-- Recorded inputs include effect results, so a record can contain network responses and user-data values.
+- New records carry guest ABI and engine identities and can be transferred offline as `.nmesh-record` files. Records can contain the results of guest effects, including network responses and user-data values. See [Exporting and importing records](README.md#exporting-and-importing-records).
 - The guest engine runs only in a browser worker ([`runtime/engine`](../apps/platform-web/src/runtime/engine)). Nothing can execute a pinned graph outside a browser.
 - The guest ABI is single-participant: `update(state, input)` has no player identity, and `view(state)` has no per-viewer projection.
 
 ## Capability matrix
 
-| Capability                | Brief ID                    | Server | Identity needed      | Depends on                                         |
-| ------------------------- | --------------------------- | ------ | -------------------- | -------------------------------------------------- |
-| Portable records          | `PORTABLE_RECORDS`          | No     | None                 | —                                                  |
-| Registry fetch            | `REGISTRY_FETCH`            | Yes    | None for public data | —                                                  |
-| Publishing                | `REGISTRY_PUBLISH`          | Yes    | Publisher            | Registry fetch                                     |
-| Cloud saves               | `CLOUD_SAVES`               | Yes    | Record owner         | Portable records                                   |
-| Replay sharing            | `REPLAY_SHARING`            | Yes    | Uploader if required | Portable records; headless host if server-verified |
-| Authoritative multiplayer | `AUTHORITATIVE_MULTIPLAYER` | Yes    | Player and session   | Headless host; multiplayer ABI                     |
+| Capability                     | Brief ID                    | Server | Identity needed      | Depends on                                         |
+| ------------------------------ | --------------------------- | ------ | -------------------- | -------------------------------------------------- |
+| Portable records (implemented) | `PORTABLE_RECORDS`          | No     | None                 | —                                                  |
+| Registry fetch                 | `REGISTRY_FETCH`            | Yes    | None for public data | —                                                  |
+| Publishing                     | `REGISTRY_PUBLISH`          | Yes    | Publisher            | Registry fetch                                     |
+| Cloud saves                    | `CLOUD_SAVES`               | Yes    | Record owner         | Portable records                                   |
+| Replay sharing                 | `REPLAY_SHARING`            | Yes    | Uploader if required | Portable records; headless host if server-verified |
+| Authoritative multiplayer      | `AUTHORITATIVE_MULTIPLAYER` | Yes    | Player and session   | Headless host; multiplayer ABI                     |
 
 "Identity needed" means the minimum for that capability. It does not approve accounts, profiles, or social features.
 
@@ -71,21 +69,9 @@ The headless host is a prerequisite, not a capability. It is built only when an 
 
 ## Portable records
 
-**Brief:** `PORTABLE_RECORDS`. Local only; no server or identity.
+**Delivered:** `PORTABLE_RECORDS` supports local, offline Save and Replay import and export, with or without the full package graph. Import verifies the exact runtime, graph and transcript before writing the record. See the [usage guide and format limits](README.md#exporting-and-importing-records).
 
-Export a Save or Replay to a file and import it in another browser profile offline. Optionally bundle the record with the exact package closure so the receiving profile can resume or watch it without obtaining packages separately.
-
-1. Define a versioned, canonical record file with a magic value, record schema version, guest ABI version, engine identity, seed, pins, initial hash, and steps. The file extension and numeric caps are set in the brief; caps do not exceed the current installation limits.
-2. Store the guest ABI version and engine identity in new records. Import rejects unknown or incompatible identities before execution, with no best-effort reinterpretation.
-3. Import treats the file as hostile: strict JSON bounds, pins that resolve to installed or bundled packages with matching digests, and verification of every step against its recorded hash before the record appears in Records. Importing a Replay never runs effects.
-4. A bundle contains the record and the archives of its exact closure. Packages install through the existing archive installation path; a different archive at an installed coordinate is still an error.
-5. Export discloses that recorded effect results (network responses, user-data values) are included. They cannot be redacted without invalidating the record.
-
-**Tests:** export and import round trips between two offline browser profiles; tampered pins, initial hash, steps, or step hashes; unknown ABI or engine identity; missing dependencies reported with exact coordinates; oversized files; and Replay import performing no network or user-data access.
-
-**Exit:** the round trip works in the production build with the origin stopped, hostile fixtures fail closed, and existing local Save and Replay flows are unchanged.
-
-**Non-goals:** sync, hosted links, accounts, and conversion of pre-v2 records.
+Sync, hosted links, accounts and conversion of pre-v2 records are still out of scope.
 
 ## Headless host prerequisite
 
@@ -176,4 +162,4 @@ Before activating any selected capability:
 
 ## No automatic next step
 
-Completing v2 creates no obligation to build any capability here. If one is selected, start with portable records: it is local, requires no server, closes the engine-identity gap, and defines the unit that cloud saves and replay sharing would transport.
+There is no automatically scheduled next capability. Cloud saves and hosted replay sharing can now evaluate whether the existing portable files are enough for their users before proposing server work.
