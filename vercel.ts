@@ -19,6 +19,7 @@ export const config = {
   installCommand: "bun install --frozen-lockfile",
   buildCommand: "bun run build",
   outputDirectory: "apps/platform-web/dist/spa",
+  git: { deploymentEnabled: { release: false } },
   headers: [
     {
       source: "/(.*)",
