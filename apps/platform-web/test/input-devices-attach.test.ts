@@ -17,9 +17,14 @@ import {
   recorder
 } from "./input-devices-fixtures";
 
-/** One on-screen control covering the left quarter of the 200 × 100 target. */
+/** One on-screen control covering the left quarter of the 200 × 100 target in landscape. */
 const controls: TouchControl[] = [
-  { id: "jump", label: "Jump", x: 0, y: 0, width: 25, height: 100 }
+  {
+    id: "jump",
+    label: "Jump",
+    portrait: { x: 0, y: 0, width: 100, height: 25 },
+    landscape: { x: 0, y: 0, width: 25, height: 100 }
+  }
 ];
 
 function setup(

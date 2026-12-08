@@ -5,6 +5,7 @@ import {
   attachTilt,
   captureNeutral,
   requestMotionPermission,
+  screenPose,
   screenTilt
 } from "../src/input/devices/motion";
 import type { ControlEvent, InputSettings } from "../src/input/types";
@@ -41,39 +42,77 @@ const tilt = (
   at = 0
 ): ControlEvent => ({ kind, control: { device: "tilt", direction }, at });
 
+function expectAngles<T extends Record<string, number>>(
+  actual: T,
+  expected: T
+): void {
+  for (const [name, value] of Object.entries(expected))
+    expect(actual[name]).toBeCloseTo(value, 9);
+}
+
 describe("screen-relative tilt", () => {
-  const orientation = { beta: -20, gamma: 10 };
-  const neutral = { beta: 0, gamma: 0 };
+  const flat = { beta: 0, gamma: 0 };
 
   test("rotates device angles into screen terms for every quarter turn", () => {
-    expect(screenTilt(orientation, neutral, 0)).toEqual({
-      right: 10,
-      forward: 20
-    });
-    expect(screenTilt(orientation, neutral, 90)).toEqual({
-      right: -20,
-      forward: 10
-    });
-    expect(screenTilt(orientation, neutral, 180)).toEqual({
-      right: -10,
-      forward: -20
-    });
-    expect(screenTilt(orientation, neutral, 270)).toEqual({
-      right: 20,
-      forward: -10
-    });
-    expect(screenTilt(orientation, neutral, -90)).toEqual(
-      screenTilt(orientation, neutral, 270)
-    );
+    const pitched = { beta: -20, gamma: 0 };
+    const rolled = { beta: 0, gamma: 10 };
+    const cases: [number, [number, number], [number, number]][] = [
+      [0, [0, 20], [10, 0]],
+      [90, [-20, 0], [0, 10]],
+      [180, [0, -20], [-10, 0]],
+      [270, [20, 0], [0, -10]],
+      [-90, [20, 0], [0, -10]]
+    ];
+    for (const [angle, [right, forward], [rollRight, rollForward]] of cases) {
+      expectAngles(screenTilt(pitched, flat, angle), { right, forward });
+      expectAngles(screenTilt(rolled, flat, angle), {
+        right: rollRight,
+        forward: rollForward
+      });
+    }
   });
 
   test("measures from the calibrated neutral across the ±180° seam", () => {
+    expectAngles(
+      screenTilt({ beta: 50, gamma: 0 }, { beta: 40, gamma: 0 }, 0),
+      { right: 0, forward: -10 }
+    );
+    expectAngles(
+      screenTilt({ beta: 170, gamma: 0 }, { beta: -170, gamma: 0 }, 0),
+      { right: 0, forward: 20 }
+    );
+  });
+
+  test("an upright device with an unstable gamma does not lean", () => {
+    const neutral = { beta: 85, gamma: 0 };
+    for (const gamma of [-89, -60, 60, 89])
+      expect(
+        Math.abs(screenTilt({ beta: 89, gamma }, neutral, 0).right)
+      ).toBeLessThan(2);
+    // Turning it like a steering wheel does.
     expect(
-      screenTilt({ beta: 50, gamma: -25 }, { beta: 40, gamma: -10 }, 0)
-    ).toEqual({ right: -15, forward: -10 });
-    expect(
-      screenTilt({ beta: 170, gamma: 5 }, { beta: -170, gamma: 0 }, 0)
-    ).toEqual({ right: 5, forward: 20 });
+      screenTilt({ beta: 60, gamma: 89 }, neutral, 0).right
+    ).toBeGreaterThan(25);
+  });
+
+  test("a screen on its side reports no pitch", () => {
+    expect(screenTilt({ beta: 5, gamma: 88 }, flat, 0).forward).toBe(0);
+  });
+
+  test("a pose is the same in every screen orientation", () => {
+    expectAngles(screenPose({ beta: 32.5, gamma: -4 }, 0), {
+      beta: 32.5,
+      gamma: -4
+    });
+    // Held at 40° in landscape, the device itself reports a roll.
+    expectAngles(screenPose({ beta: 0, gamma: -40 }, 90), {
+      beta: 40,
+      gamma: 0
+    });
+    expectAngles(screenPose({ beta: 0, gamma: 40 }, 270), {
+      beta: 40,
+      gamma: 0
+    });
   });
 });
 
@@ -82,9 +121,9 @@ describe("tilt adapter", () => {
     const { fake, take, orient } = tiltSetup();
     const steps: [number, ControlEvent[]][] = [
       [14, []],
-      [15, [tilt("down", "right")]],
+      [15.5, [tilt("down", "right")]],
       [11, []],
-      [10, []],
+      [10.5, []],
       [9.5, [tilt("up", "right")]],
       [-16, [tilt("down", "left")]]
     ];
@@ -99,7 +138,7 @@ describe("tilt adapter", () => {
 
   test("forward tips the top edge away, back towards the user", () => {
     const { take, orient } = tiltSetup();
-    orient(-15, 0);
+    orient(-15.5, 0);
     expect(take()).toEqual([tilt("down", "forward")]);
     orient(20, 0);
     expect(take()).toEqual([tilt("up", "forward"), tilt("down", "back")]);
@@ -113,9 +152,22 @@ describe("tilt adapter", () => {
     expect(take()).toEqual([]);
     orient(20, 0);
     expect(take()).toEqual([tilt("down", "forward")]);
+    // The same 40° pose in landscape is neutral again.
     fake.screen.orientation.angle = 90;
-    orient(60, 0);
-    expect(take()).toEqual([tilt("up", "forward"), tilt("down", "right")]);
+    orient(0, -40);
+    expect(take()).toEqual([tilt("up", "forward")]);
+    orient(20, -40);
+    expect(take()).toEqual([tilt("down", "right")]);
+    orient(0, -20);
+    expect(take()).toEqual([tilt("up", "right"), tilt("down", "forward")]);
+  });
+
+  test("near upright, gamma noise holds nothing sideways", () => {
+    const { take, orient } = tiltSetup({
+      tiltNeutral: { beta: 85, gamma: 0 }
+    });
+    for (const gamma of [80, -80, 45, -45]) orient(89, gamma);
+    expect(take()).toEqual([]);
   });
 
   test("a dead zone past the threshold still releases at neutral", () => {
@@ -282,9 +334,23 @@ describe("tilt calibration", () => {
     const pending = captureNeutral(fake.environment);
     dispatch(fake.window, "deviceorientation", { beta: null, gamma: null });
     dispatch(fake.window, "deviceorientation", { beta: 32.5, gamma: -4 });
-    expect(await pending).toEqual({ beta: 32.5, gamma: -4 });
+    expectAngles((await pending) ?? { beta: NaN, gamma: NaN }, {
+      beta: 32.5,
+      gamma: -4
+    });
     expect(fake.window.listeners).toBe(0);
     expect(fake.pendingTimers()).toBe(0);
+  });
+
+  test("captures the pose of the screen, not of the rotated device", async () => {
+    const fake = fakeEnvironment();
+    fake.screen.orientation.angle = 90;
+    const pending = captureNeutral(fake.environment);
+    dispatch(fake.window, "deviceorientation", { beta: 0, gamma: -40 });
+    expectAngles((await pending) ?? { beta: NaN, gamma: NaN }, {
+      beta: 40,
+      gamma: 0
+    });
   });
 
   test("gives up when no orientation arrives in time", async () => {

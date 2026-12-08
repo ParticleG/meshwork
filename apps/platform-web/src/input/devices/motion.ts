@@ -51,31 +51,99 @@ function orientationOf(event: Event): Orientation | undefined {
     : undefined;
 }
 
+/** Gravity as a unit vector: `x` to the right edge, `y` to the top edge, `z` out of the screen. */
+type Gravity = { x: number; y: number; z: number };
+
+const RADIANS = Math.PI / 180;
+/** Below this share of gravity in the screen's vertical plane, pitch is noise. */
+const MIN_PITCH_PLANE = 0.2;
+
+/** Where gravity points in the device's own axes (`beta` > 0 raises its top edge, `gamma` > 0 lowers its right edge). */
+function gravityOf({ beta, gamma }: Orientation): Gravity {
+  const b = beta * RADIANS;
+  const g = gamma * RADIANS;
+  return {
+    x: Math.sin(g) * Math.cos(b),
+    y: -Math.sin(b),
+    z: -Math.cos(g) * Math.cos(b)
+  };
+}
+
+/** Device axes to screen axes; `angle` is rounded to a quarter turn. */
+function toScreen({ x, y, z }: Gravity, angle: number): Gravity {
+  switch (((Math.round(angle / 90) % 4) + 4) % 4) {
+    case 1:
+      return { x: -y, y: x, z };
+    case 2:
+      return { x: -x, y: -y, z };
+    case 3:
+      return { x: y, y: -x, z };
+    default:
+      return { x, y, z };
+  }
+}
+
+/**
+ * How far the device is turned counter-clockwise from its natural
+ * orientation: `screen.orientation.angle`, or `window.orientation` where the
+ * former is missing (older iOS).
+ */
+function screenAngle(environment: DeviceEnvironment): number {
+  const angle = environment.screen.orientation?.angle;
+  if (angle !== undefined) return angle;
+  const { window } = environment;
+  return "orientation" in window && typeof window.orientation === "number"
+    ? window.orientation
+    : 0;
+}
+
+/**
+ * The pose of the screen as the angles an unrotated device would report in
+ * it, so a neutral pose calibrated in one screen orientation holds in every
+ * other.
+ */
+export function screenPose(
+  orientation: Orientation,
+  angle: number
+): Orientation {
+  const { x, y, z } = toScreen(gravityOf(orientation), angle);
+  const facing = z > 0 ? -1 : 1;
+  return {
+    beta: Math.atan2(-y, facing * Math.hypot(x, z)) / RADIANS,
+    gamma: Math.atan2(facing * x, Math.abs(z)) / RADIANS
+  };
+}
+
 /**
  * Tilt from `neutral` in screen terms, in degrees: `right` > 0 tips the
  * screen's right edge down and `forward` > 0 tips its top edge away from the
- * user. Device angles follow the DeviceOrientation axes (`beta` > 0 raises the
- * device's top edge, `gamma` > 0 lowers its right edge); `angle` is
- * `screen.orientation.angle`, how far the device is turned counter-clockwise
- * from its natural orientation, rounded to a quarter turn.
+ * user. Both are read from the direction of gravity rather than from the
+ * device angles themselves, which are unstable near upright: `right` is how
+ * far gravity leans to the screen's right edge, `forward` how far it has
+ * turned about the screen's horizontal axis. `neutral` is a `screenPose`;
+ * `angle` is the screen rotation.
  */
 export function screenTilt(
   orientation: Orientation,
   neutral: Orientation,
   angle: number
 ): { right: number; forward: number } {
-  const beta = wrap(orientation.beta - neutral.beta);
-  const gamma = wrap(orientation.gamma - neutral.gamma);
-  switch (((Math.round(angle / 90) % 4) + 4) % 4) {
-    case 1:
-      return { right: beta, forward: gamma };
-    case 2:
-      return { right: -gamma, forward: beta };
-    case 3:
-      return { right: -beta, forward: -gamma };
-    default:
-      return { right: gamma, forward: -beta };
-  }
+  const now = toScreen(gravityOf(orientation), angle);
+  const rest = gravityOf(neutral);
+  const lean = (gravity: Gravity) =>
+    Math.asin(Math.max(-1, Math.min(1, gravity.x))) / RADIANS;
+  const pitch = (gravity: Gravity) =>
+    Math.atan2(-gravity.y, -gravity.z) / RADIANS;
+  // On its side, the screen has no meaningful pitch.
+  const pitched =
+    Math.hypot(now.y, now.z) >= MIN_PITCH_PLANE &&
+    Math.hypot(rest.y, rest.z) >= MIN_PITCH_PLANE;
+  // Trigonometry leaves 40° a hair under 40; thresholds are inclusive.
+  const degrees = (value: number) => Math.round(value * 1e6) / 1e6 + 0;
+  return {
+    right: degrees(lean(now) - lean(rest)),
+    forward: pitched ? degrees(-wrap(pitch(now) - pitch(rest))) : 0
+  };
 }
 
 /**
@@ -100,7 +168,7 @@ export function attachTilt(options: TiltOptions): () => void {
       const { right, forward } = screenTilt(
         orientation,
         settings.tiltNeutral,
-        environment.screen.orientation?.angle ?? 0
+        screenAngle(environment)
       );
       const extent: Record<TiltDirection, number> = {
         left: -right,
@@ -243,9 +311,9 @@ export async function requestMotionPermission(
 }
 
 /**
- * Resolves the device orientation reported next, for calibrating
- * `InputSettings.tiltNeutral`, or `undefined` when none arrives within
- * `timeoutMs` (no sensor, or access not granted).
+ * Resolves the screen pose of the device orientation reported next, for
+ * calibrating `InputSettings.tiltNeutral`, or `undefined` when none arrives
+ * within `timeoutMs` (no sensor, or access not granted).
  */
 export function captureNeutral(
   environment: DeviceEnvironment = browserEnvironment(),
@@ -264,7 +332,7 @@ export function captureNeutral(
       if (orientation === undefined) return;
       environment.clearTimer(timer);
       controller.abort();
-      resolve(orientation);
+      resolve(screenPose(orientation, screenAngle(environment)));
     },
     { signal: controller.signal }
   );
