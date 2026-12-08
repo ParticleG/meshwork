@@ -23,6 +23,7 @@ const MESSAGES: Readonly<Record<ProfileConflict["kind"], string>> = {
   "layer-range": "settings.input.conflicts.layerRange",
   "hold-impulse": "settings.input.conflicts.holdImpulse",
   "unknown-touch": "settings.input.conflicts.unknownTouch",
+  "toggle-trap": "settings.input.conflicts.toggleTrap",
   "duplicate-chord": "settings.input.conflicts.duplicateChord",
   "subset-chord": "settings.input.conflicts.subsetChord",
   "unknown-action": "settings.input.conflicts.unknownAction"

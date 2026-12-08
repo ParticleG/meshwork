@@ -329,10 +329,137 @@ button:focus-visible,
   -webkit-touch-callout: none;
 }
 
-/* The box on-screen touch controls are laid out in, in percent: the play overlay and its editor. */
-.meshwork-touch-overlay {
+.meshwork-play-locked,
+.meshwork-play-locked body {
+  block-size: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.meshwork-play-locked .meshwork-header {
+  visibility: hidden;
+}
+
+.meshwork-immersive {
+  position: fixed;
+  inset: 0;
+  /* Above the Quasar header and drawer, below its menu and dialog portals. */
+  z-index: 3001;
+  display: flex;
+  flex-direction: column;
+  block-size: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--meshwork-canvas);
+}
+
+.meshwork-play-bar {
+  flex: none;
+  gap: var(--meshwork-space-2);
+  padding-inline: var(--meshwork-space-1);
+  border-bottom: var(--meshwork-border-thin) solid var(--meshwork-line);
+  background: var(--meshwork-surface);
+}
+
+.meshwork-play-bar > .q-btn {
+  min-inline-size: 2.75rem;
+  min-block-size: 2.75rem;
+}
+
+.meshwork-board--immersive {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0;
+  min-block-size: 0;
+}
+
+.meshwork-board--immersive > .scene-status,
+.meshwork-immersive > .meshwork-status {
+  flex: none;
+  max-block-size: min(4.5rem, 15dvh);
+  margin: 0;
+  padding: var(--meshwork-space-1) var(--meshwork-space-3);
+  overflow: auto;
+  font-size: 0.875rem;
+  line-height: 1.25;
+}
+
+.meshwork-board--immersive > .row {
+  max-block-size: 24dvh;
+  margin: 0;
+  overflow: auto;
+}
+
+.meshwork-visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The overlay and board share the same box in live play and the editor. */
+.meshwork-stage {
   position: relative;
-  inline-size: min(100%, 40rem);
-  aspect-ratio: 2 / 1;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.meshwork-stage--fitted {
+  display: grid;
+  place-items: center;
+  container-type: size;
+  overflow: hidden;
+  background: var(--meshwork-canvas);
+  box-shadow: inset 0 0 0 var(--meshwork-border-thin) var(--meshwork-line);
+}
+
+.meshwork-board--immersive > .meshwork-stage {
+  flex: 1;
+}
+
+.meshwork-touch-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  container-type: size;
+  /* Only controls catch a pointer. Empty space belongs to the board beneath. */
+  pointer-events: none;
+}
+
+.meshwork-touch-control {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--meshwork-space-1);
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--meshwork-accent) 72%, transparent);
+  border-radius: var(--meshwork-radius-md);
+  background: color-mix(in srgb, var(--meshwork-surface) 45%, transparent);
+  color: var(--meshwork-ink);
+  font: inherit;
+  font-size: clamp(0.66rem, 4cqmin, 0.94rem);
+  font-weight: 650;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
+  text-shadow:
+    0 0 2px var(--meshwork-surface),
+    0 0 3px var(--meshwork-surface);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.meshwork-touch-control--active {
+  border-color: var(--meshwork-accent);
+  background: color-mix(in srgb, var(--meshwork-accent) 80%, transparent);
+  color: var(--meshwork-surface);
+  text-shadow: 0 1px 2px var(--meshwork-ink);
 }
 </style>

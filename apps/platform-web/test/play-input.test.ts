@@ -165,7 +165,12 @@ describe("waiting inputs", () => {
 
 describe("profile bindings on the play screen", () => {
   const touch = [
-    { id: "left", label: "Left", x: 0, y: 0, width: 10, height: 10 }
+    {
+      id: "left",
+      label: "Left",
+      portrait: { x: 1.5, y: 89, width: 22, height: 10 },
+      landscape: { x: 0.25, y: 78, width: 9.5, height: 21 }
+    }
   ];
   const sample = profile({
     layers: ["Base", "Fn"],
@@ -271,7 +276,20 @@ describe("profile bindings on the play screen", () => {
     expect(storedProfile(stored, "@meshwork/other")).toEqual(
       defaultProfile("@meshwork/other")
     );
-    expect(storedProfile({ ...sample, version: 2 }, APP)).toEqual(
+    // Version 1 profiles are invalid: the stored profile falls back to defaults.
+    expect(
+      storedProfile(
+        {
+          ...sample,
+          version: 1,
+          touch: [
+            { id: "left", label: "Left", x: 0, y: 0, width: 10, height: 10 }
+          ]
+        },
+        APP
+      )
+    ).toEqual(defaultProfile(APP));
+    expect(storedProfile({ ...sample, version: 3 }, APP)).toEqual(
       defaultProfile(APP)
     );
     expect(storedProfile(undefined, APP)).toEqual(defaultProfile(APP));

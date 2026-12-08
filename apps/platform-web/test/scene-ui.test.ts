@@ -119,7 +119,7 @@ test("the replay view uses a visible progress control and does not enable scene 
       "utf8"
     ),
     readFile(
-      new URL("../src/features/play/SceneBoard.vue", import.meta.url),
+      new URL("../src/features/play/SceneGrid.vue", import.meta.url),
       "utf8"
     )
   ]);

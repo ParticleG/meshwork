@@ -7,6 +7,7 @@ import SessionSettingsDialog from "../settings/SessionSettingsDialog.vue";
 import SceneBoard from "./SceneBoard.vue";
 import TouchOverlay from "./TouchOverlay.vue";
 import { useGameSession, type SessionTarget } from "./useGameSession";
+import { useImmersivePlay } from "./useImmersivePlay";
 
 const props = defineProps<{ target: SessionTarget }>();
 const { t } = useI18n();
@@ -45,6 +46,7 @@ const {
   profile,
   hints,
   touchPressed,
+  coarsePointer,
   touchVisible,
   touchSurface,
   motion,
@@ -70,6 +72,13 @@ const {
   board: computed(() => boardView.value?.grid ?? null),
   overlay: computed(() => overlayView.value?.container ?? null)
 });
+const { immersive, toggleImmersive } = useImmersivePlay(
+  () => !replay && session.value !== null && scene.value !== null,
+  () => coarsePointer.value || touchVisible.value
+);
+const backLink = props.target.kind === "application" ? "/" : "/records";
+const backLabel =
+  props.target.kind === "application" ? "nav.apps" : "nav.records";
 const settingsLink = computed(() =>
   replay || !coordinate.value
     ? undefined
@@ -87,35 +96,144 @@ const motionStatus = computed(() => {
       return null;
   }
 });
+
+type SessionAction = {
+  label: string;
+  icon?: string;
+  disabled?: boolean;
+  loading?: boolean;
+  to?: string;
+  run?: () => void;
+};
+
+// The page and compact menu expose the same actions in the same order.
+const actionGroups = computed<{ label: string; actions: SessionAction[] }[]>(
+  () => {
+    const settingsActions: SessionAction[] = [
+      {
+        label: "game.settings",
+        icon: "tune",
+        disabled: !graph.value || !settings.value || failed.value,
+        run: () => {
+          settingsOpen.value = true;
+        }
+      }
+    ];
+    if (settingsLink.value)
+      settingsActions.push({
+        label: "game.allSettings",
+        to: settingsLink.value
+      });
+    if (motionNeeded.value && motion.value !== "granted")
+      settingsActions.push({
+        label: "game.enableMotion",
+        icon: "screen_rotation",
+        loading: motion.value === "pending",
+        run: enableMotion
+      });
+    settingsActions.push({
+      label: immersive.value ? "game.exitImmersive" : "game.enterImmersive",
+      icon: immersive.value ? "fullscreen_exit" : "fullscreen",
+      run: toggleImmersive
+    });
+    const cannotSave = saving.value || failed.value;
+    return [
+      {
+        label: "game.recordActions",
+        actions: [
+          { label: "game.save", disabled: cannotSave, run: () => save("save") },
+          {
+            label: "game.saveReplay",
+            disabled: cannotSave,
+            run: () => save("replay")
+          }
+        ]
+      },
+      { label: "game.settingsActions", actions: settingsActions }
+    ];
+  }
+);
 </script>
 
 <template>
-  <q-page padding>
-    <main class="meshwork-page" aria-labelledby="session-title">
-      <nav aria-label="Session navigation">
+  <q-page padding aria-labelledby="session-title">
+    <div
+      :class="
+        immersive
+          ? 'meshwork-immersive meshwork-touch-surface'
+          : 'meshwork-page'
+      "
+    >
+      <nav
+        v-if="immersive"
+        class="row items-center no-wrap meshwork-play-bar"
+        :aria-label="t('game.sessionNavigation')"
+      >
         <q-btn
           flat
-          color="primary"
-          no-caps
+          round
+          dense
           icon="arrow_back"
-          :to="target.kind === 'application' ? '/' : '/records'"
-          :label="t(target.kind === 'application' ? 'nav.apps' : 'nav.records')"
+          :aria-label="t(backLabel)"
+          :to="backLink"
         />
+        <h1
+          id="session-title"
+          class="col ellipsis text-subtitle1 text-weight-bold q-ma-none"
+          :title="title"
+          >{{ title }}</h1
+        >
+        <q-btn-dropdown
+          flat
+          dense
+          auto-close
+          no-icon-animation
+          dropdown-icon="more_vert"
+          :toggle-aria-label="t('game.sessionMenu')"
+        >
+          <q-list dense>
+            <template v-for="(group, index) in actionGroups" :key="group.label">
+              <q-separator v-if="index" />
+              <q-item
+                v-for="action in group.actions"
+                :key="action.label"
+                clickable
+                :disable="action.disabled || action.loading"
+                :to="action.to"
+                @click="action.run?.()"
+              >
+                <q-item-section>{{ t(action.label) }}</q-item-section>
+              </q-item>
+            </template>
+          </q-list>
+        </q-btn-dropdown>
       </nav>
-      <header>
-        <p v-if="replay" class="q-mb-xs meshwork-muted">{{
-          t("replay.title")
-        }}</p>
-        <h1 id="session-title" class="text-h3 q-my-none meshwork-wrap">{{
-          title
-        }}</h1>
-        <p v-if="coordinate" class="meshwork-muted q-mb-none">
-          <code>{{ coordinate.id }}</code> · {{ coordinate.version }}
-          <span v-if="seed !== undefined">
-            · {{ t("game.seed", { seed }) }}</span
-          >
-        </p>
-      </header>
+      <template v-else>
+        <nav :aria-label="t('game.sessionNavigation')">
+          <q-btn
+            flat
+            color="primary"
+            no-caps
+            icon="arrow_back"
+            :to="backLink"
+            :label="t(backLabel)"
+          />
+        </nav>
+        <header>
+          <p v-if="replay" class="q-mb-xs meshwork-muted">{{
+            t("replay.title")
+          }}</p>
+          <h1 id="session-title" class="text-h3 q-my-none meshwork-wrap">{{
+            title
+          }}</h1>
+          <p v-if="coordinate" class="meshwork-muted q-mb-none">
+            <code>{{ coordinate.id }}</code> · {{ coordinate.version }}
+            <span v-if="seed !== undefined">
+              · {{ t("game.seed", { seed }) }}</span
+            >
+          </p>
+        </header>
+      </template>
 
       <p v-if="loading || opening" class="meshwork-loading" role="status">{{
         t("game.loading")
@@ -140,7 +258,8 @@ const motionStatus = computed(() => {
           :hints="hints"
           :is-bound="consume"
           :touch-surface="touchSurface"
-          :compact="touchVisible"
+          :immersive="immersive"
+          :touch-controls="touchVisible"
           @cell="sendCell"
           @press="pressAction"
           @release="releaseAction"
@@ -168,61 +287,30 @@ const motionStatus = computed(() => {
           @restart="restartReplay"
         />
         <template v-else>
-          <div
-            class="row q-gutter-sm"
-            role="group"
-            :aria-label="t('game.recordActions')"
-          >
-            <q-btn
-              outline
-              color="primary"
-              no-caps
-              :label="t('game.save')"
-              :disable="saving || failed"
-              @click="save('save')"
-            />
-            <q-btn
-              outline
-              color="primary"
-              no-caps
-              :label="t('game.saveReplay')"
-              :disable="saving || failed"
-              @click="save('replay')"
-            />
-          </div>
-          <div
-            class="row items-center q-gutter-sm"
-            role="group"
-            :aria-label="t('game.settingsActions')"
-          >
-            <q-btn
-              outline
-              color="primary"
-              no-caps
-              icon="tune"
-              :label="t('game.settings')"
-              :disable="!graph || !settings || failed"
-              @click="settingsOpen = true"
-            />
-            <q-btn
-              v-if="settingsLink"
-              flat
-              color="primary"
-              no-caps
-              :label="t('game.allSettings')"
-              :to="settingsLink"
-            />
-            <q-btn
-              v-if="motionNeeded && motion !== 'granted'"
-              outline
-              color="primary"
-              no-caps
-              icon="screen_rotation"
-              :label="t('game.enableMotion')"
-              :loading="motion === 'pending'"
-              @click="enableMotion"
-            />
-          </div>
+          <template v-if="!immersive">
+            <div
+              v-for="group in actionGroups"
+              :key="group.label"
+              class="row items-center q-gutter-sm"
+              role="group"
+              :aria-label="t(group.label)"
+            >
+              <q-btn
+                v-for="action in group.actions"
+                :key="action.label"
+                :outline="!action.to"
+                :flat="!!action.to"
+                color="primary"
+                no-caps
+                :icon="action.icon"
+                :label="t(action.label)"
+                :disable="action.disabled"
+                :loading="action.loading"
+                :to="action.to"
+                @click="action.run?.()"
+              />
+            </div>
+          </template>
           <p
             v-if="motionNeeded && motionStatus !== null"
             class="meshwork-status"
@@ -285,6 +373,6 @@ const motionStatus = computed(() => {
           @click="ready ? launch() : load()"
         />
       </div>
-    </main>
+    </div>
   </q-page>
 </template>

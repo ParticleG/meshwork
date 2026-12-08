@@ -21,12 +21,16 @@ export type TouchContainer = PointerTarget & {
 };
 
 export type TouchControlsOptions = DeviceOptions & {
-  /** Layout in percent of the container; later controls are drawn on top. */
+  /** Placements per orientation, in percent of the container; later controls are on top. */
   controls: readonly TouchControl[];
   environment?: DeviceEnvironment;
 };
 
-/** The topmost control under the viewport point (`x`, `y`) in a container occupying `box`. */
+/**
+ * The topmost control under the viewport point (`x`, `y`) in a container
+ * occupying `box`. A container wider than it is tall uses the controls'
+ * landscape rects; otherwise their portrait rects.
+ */
 export function hitTouchControl(
   controls: readonly TouchControl[],
   box: Box,
@@ -34,16 +38,19 @@ export function hitTouchControl(
   y: number
 ): TouchControl | undefined {
   if (!(box.width > 0 && box.height > 0)) return undefined;
+  // A stage wider than it is tall is landscape; square stages stay portrait.
+  const landscape = box.width > box.height;
   const px = ((x - box.left) / box.width) * 100;
   const py = ((y - box.top) / box.height) * 100;
   for (let index = controls.length - 1; index >= 0; index -= 1) {
     const control = controls[index];
+    if (control === undefined) continue;
+    const rect = landscape ? control.landscape : control.portrait;
     if (
-      control !== undefined &&
-      px >= control.x &&
-      px < control.x + control.width &&
-      py >= control.y &&
-      py < control.y + control.height
+      px >= rect.x &&
+      px < rect.x + rect.width &&
+      py >= rect.y &&
+      py < rect.y + rect.height
     )
       return control;
   }

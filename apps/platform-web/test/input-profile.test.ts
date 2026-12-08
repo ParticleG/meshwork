@@ -3,6 +3,7 @@ import {
   bindingErrors,
   chordKey,
   defaultProfile,
+  defaultTouchPlacement,
   discoverActions,
   findConflicts,
   INPUT_SETTING_LIMITS,
@@ -24,7 +25,9 @@ import {
   type InputProfile,
   type InputSettings,
   type ProfileBinding,
-  type TouchControl
+  type TouchControl,
+  type TouchOrientation,
+  type TouchRect
 } from "../src/input/types";
 import type { Action, GuestControl } from "../src/runtime/scene";
 
@@ -35,7 +38,7 @@ const wheelUp: GuestControl = { device: "wheel", direction: "up" };
 function sample(): InputProfile {
   return {
     format: "meshwork-input-profile",
-    version: 1,
+    version: 2,
     application: "@meshwork/falling-blocks",
     layers: ["Base", "Fn"],
     bindings: [
@@ -80,7 +83,12 @@ function sample(): InputProfile {
       { layer: 1, chord: [key("ArrowLeft")], target: act("drop") }
     ],
     touch: [
-      { id: "left", label: "Left", x: 1, y: 88.5, width: 10.5, height: 10.5 }
+      {
+        id: "left",
+        label: "Left",
+        portrait: { x: 1, y: 88.5, width: 10.5, height: 10.5 },
+        landscape: { x: 1, y: 78, width: 10, height: 21 }
+      }
     ],
     actions: [
       { id: "left", label: "Move left" },
@@ -107,6 +115,8 @@ describe("input profile validation", () => {
     expect(copy).not.toBe(profile);
     expect(copy.bindings[0]).not.toBe(profile.bindings[0]);
     expect(copy.bindings[0]?.chord[0]).not.toBe(profile.bindings[0]?.chord[0]);
+    expect(copy.touch[0]?.portrait).not.toBe(profile.touch[0]?.portrait);
+    expect(copy.touch[0]?.landscape).not.toBe(profile.touch[0]?.landscape);
     expect(copy.settings.tiltNeutral).not.toBe(profile.settings.tiltNeutral);
     expect(findConflicts(profile)).toEqual([]);
   });
@@ -115,7 +125,7 @@ describe("input profile validation", () => {
     const profile = defaultProfile("@meshwork/demo");
     expect(readProfile(profile)).toEqual({
       format: "meshwork-input-profile",
-      version: 1,
+      version: 2,
       application: "@meshwork/demo",
       layers: ["Base"],
       bindings: [],
@@ -138,7 +148,26 @@ describe("input profile validation", () => {
       /profile must be an object/
     );
     rejected({ ...profile, format: "other" }, /format/);
-    rejected({ ...profile, version: 2 }, /version must be 1/);
+    rejected({ ...profile, version: 1 }, /version must be 2/);
+    rejected({ ...profile, version: 3 }, /version must be 2/);
+    // Version 1 stored the flat rect on the control itself; there is no migration.
+    rejected(
+      {
+        ...profile,
+        version: 1,
+        touch: [
+          {
+            id: "left",
+            label: "Left",
+            x: 1,
+            y: 88.5,
+            width: 10.5,
+            height: 10.5
+          }
+        ]
+      },
+      /version must be 2/
+    );
     rejected({ ...profile, extra: true }, /unknown field extra/);
     const missing: Partial<InputProfile> = { ...profile };
     delete missing.settings;
@@ -240,24 +269,73 @@ describe("input profile validation", () => {
     for (const id of ["", "Left", "left_1", "x".repeat(33)])
       rejected({ ...profile, touch: [{ ...control, id }] }, /touch\[0\]\.id/);
     rejected({ ...profile, touch: [{ ...control, label: "" }] }, /label/);
-    for (const [field, value] of [
-      ["x", -0.1],
-      ["y", 100.1],
-      ["width", 3.9],
-      ["height", 101],
-      ["x", Number.NaN],
-      ["y", "1"]
-    ] as const)
-      rejected(
-        { ...profile, touch: [{ ...control, [field]: value }] },
-        new RegExp(`touch\\[0\\]\\.${field}`)
-      );
+    rejected(
+      {
+        ...profile,
+        touch: [{ id: "left", label: "Left", x: 0, y: 0, width: 4, height: 4 }]
+      },
+      /touch\[0\] has unknown field x/
+    );
+    for (const orientation of ["portrait", "landscape"] as const)
+      for (const [field, value] of [
+        ["x", -0.1],
+        ["y", 100.1],
+        ["width", 3.9],
+        ["height", 101],
+        ["x", Number.NaN],
+        ["y", "1"]
+      ] as const)
+        rejected(
+          {
+            ...profile,
+            touch: [
+              {
+                ...control,
+                [orientation]: { ...control[orientation], [field]: value }
+              }
+            ]
+          },
+          new RegExp(`touch\\[0\\]\\.${orientation}\\.${field}`)
+        );
+    rejected(
+      {
+        ...profile,
+        touch: [{ ...control, portrait: { x: 0, y: 0, width: 4 } }]
+      },
+      /touch\[0\]\.portrait is missing height/
+    );
+    rejected(
+      {
+        ...profile,
+        touch: [{ ...control, landscape: { ...control.landscape, extra: 1 } }]
+      },
+      /touch\[0\]\.landscape has unknown field extra/
+    );
+    rejected(
+      {
+        ...profile,
+        touch: [
+          { id: control.id, label: control.label, portrait: control.portrait }
+        ]
+      },
+      /touch\[0\] is missing landscape/
+    );
     expect(
       readProfile({
         ...profile,
-        touch: [{ ...control, x: 0, y: 100, width: 4, height: 100 }]
+        touch: [
+          {
+            ...control,
+            portrait: { x: 0, y: 100, width: 4, height: 100 },
+            landscape: { x: 0, y: 0, width: 100, height: 4 }
+          }
+        ]
       }).touch[0]
-    ).toEqual({ ...control, x: 0, y: 100, width: 4, height: 100 });
+    ).toEqual({
+      ...control,
+      portrait: { x: 0, y: 100, width: 4, height: 100 },
+      landscape: { x: 0, y: 0, width: 100, height: 4 }
+    });
 
     const actions = Array.from(
       { length: MAX_KNOWN_ACTIONS + 1 },
@@ -424,7 +502,7 @@ describe("input profile documents", () => {
     const text = serializeProfile(sample());
     expect(() => parseProfile(`${text} trailing`)).toThrow(/trailing data/);
     expect(() =>
-      parseProfile(text.replace('"version": 1,', '"version": 1, "version": 1,'))
+      parseProfile(text.replace('"version": 2,', '"version": 2, "version": 2,'))
     ).toThrow(/duplicate object key/);
     expect(() => parseProfile(" ".repeat(MAX_PROFILE_BYTES + 1))).toThrow(
       RangeError
@@ -537,18 +615,14 @@ describe("action discovery", () => {
       {
         id: "rotate-left",
         label: "Rotate left",
-        x: 1,
-        y: 52,
-        width: 23,
-        height: 46
+        portrait: { x: 1.5, y: 89, width: 22, height: 10 },
+        landscape: { x: 0.25, y: 78, width: 9.5, height: 21 }
       },
       {
         id: "drop",
         label: "Drop",
-        x: 26,
-        y: 52,
-        width: 23,
-        height: 46
+        portrait: { x: 26.5, y: 89, width: 22, height: 10 },
+        landscape: { x: 90.25, y: 78, width: 9.5, height: 21 }
       }
     ]);
     expect(found.bindings[0]?.chord[0]).not.toBe(
@@ -621,43 +695,140 @@ describe("action discovery", () => {
     expect(readProfile(found)).toEqual(found);
   });
 
-  test("lays touch controls out on free grid slots", () => {
+  test("defaultTouchPlacement picks the first free slot per orientation", () => {
+    const existing: TouchControl = {
+      id: "moved",
+      label: "Moved",
+      portrait: { x: 1.5, y: 89, width: 22, height: 10 },
+      landscape: { x: 90.25, y: 78, width: 9.5, height: 21 }
+    };
+    expect(defaultTouchPlacement([existing])).toEqual({
+      portrait: { x: 26.5, y: 89, width: 22, height: 10 },
+      landscape: { x: 0.25, y: 78, width: 9.5, height: 21 }
+    });
+  });
+
+  test("lays touch controls on the first free slot of each orientation", () => {
     const profile: InputProfile = {
       ...defaultProfile("@meshwork/demo"),
       touch: [
-        { id: "moved", label: "Moved", x: 0, y: 87, width: 12, height: 13 }
+        {
+          id: "moved",
+          label: "Moved",
+          portrait: { x: 1.5, y: 89, width: 22, height: 10 },
+          landscape: { x: 90.25, y: 78, width: 9.5, height: 21 }
+        }
       ],
       actions: [{ id: "moved", label: "Moved" }]
     };
+    const found = discoverActions(profile, [{ id: "fire", label: "Fire" }]);
+    // The moved control covers the first portrait slot and the second landscape
+    // slot, so the new one takes each orientation's first free slot independently.
+    expect(found.touch[1]).toEqual({
+      id: "fire",
+      label: "Fire",
+      portrait: { x: 26.5, y: 89, width: 22, height: 10 },
+      landscape: { x: 0.25, y: 78, width: 9.5, height: 21 }
+    });
+  });
+
+  test("fills two rows of large thumb slots before the compact overflow", () => {
     const found = discoverActions(
-      profile,
+      defaultProfile("@meshwork/demo"),
       Array.from({ length: 9 }, (_, index) => ({
         id: `a${index}`,
         label: `A${index}`
       }))
     );
-    // Large squares first (the moved control covers the first), then the small grid.
-    expect(found.touch.slice(1).map(({ x, y }) => [x, y])).toEqual([
-      [26, 52],
-      [51, 52],
-      [76, 52],
-      [1, 2],
-      [26, 2],
-      [51, 2],
-      [76, 2],
-      [13.5, 77],
-      [1, 52]
+    expect(found.touch.slice(0, 8).map(control => control.portrait)).toEqual([
+      { x: 1.5, y: 89, width: 22, height: 10 },
+      { x: 26.5, y: 89, width: 22, height: 10 },
+      { x: 51.5, y: 89, width: 22, height: 10 },
+      { x: 76.5, y: 89, width: 22, height: 10 },
+      { x: 1.5, y: 78, width: 22, height: 10 },
+      { x: 26.5, y: 78, width: 22, height: 10 },
+      { x: 51.5, y: 78, width: 22, height: 10 },
+      { x: 76.5, y: 78, width: 22, height: 10 }
     ]);
-    const covered = discoverActions(
-      {
-        ...defaultProfile("@meshwork/demo"),
-        touch: [
-          { id: "pad", label: "Pad", x: 0, y: 0, width: 100, height: 100 }
-        ]
-      },
-      [{ id: "fire", label: "Fire" }]
+    expect(found.touch.slice(0, 8).map(control => control.landscape)).toEqual([
+      { x: 0.25, y: 78, width: 9.5, height: 21 },
+      { x: 90.25, y: 78, width: 9.5, height: 21 },
+      { x: 10.25, y: 78, width: 9.5, height: 21 },
+      { x: 80.25, y: 78, width: 9.5, height: 21 },
+      { x: 0.25, y: 56.5, width: 9.5, height: 21 },
+      { x: 90.25, y: 56.5, width: 9.5, height: 21 },
+      { x: 10.25, y: 56.5, width: 9.5, height: 21 },
+      { x: 80.25, y: 56.5, width: 9.5, height: 21 }
+    ]);
+    expect(found.touch[8]?.portrait).toMatchObject({
+      x: 0.5,
+      y: 72.5,
+      width: 10.5,
+      height: 5
+    });
+    expect(found.touch[8]?.landscape).toMatchObject({
+      x: 0.25,
+      y: 46,
+      width: 4.5,
+      height: 9.5
+    });
+  });
+
+  test("default placements stay clear of the center and never overlap", () => {
+    const found = discoverActions(
+      defaultProfile("@meshwork/demo"),
+      Array.from({ length: MAX_TOUCH_CONTROLS }, (_, index) => ({
+        id: `action-${index}`,
+        label: `Action ${index}`
+      }))
     );
-    expect(covered.touch[1]).toMatchObject({ x: 13.5, y: 77 });
+    expect(found.touch).toHaveLength(MAX_TOUCH_CONTROLS);
+    expect(readProfile(found)).toEqual(found);
+    // The central half of the stage (x/y 25-75) is where the board sits.
+    const center: TouchRect = { x: 25, y: 25, width: 50, height: 50 };
+    const orientations: readonly TouchOrientation[] = ["portrait", "landscape"];
+    for (const orientation of orientations) {
+      const rects = found.touch.map(control => control[orientation]);
+      for (const [index, rect] of rects.entries()) {
+        expect(rect.width).toBeGreaterThanOrEqual(4);
+        expect(rect.height).toBeGreaterThanOrEqual(4);
+        expect(rect.x).toBeGreaterThanOrEqual(0);
+        expect(rect.y).toBeGreaterThanOrEqual(0);
+        expect(rect.x + rect.width).toBeLessThanOrEqual(100);
+        expect(rect.y + rect.height).toBeLessThanOrEqual(100);
+        expect(
+          rect.x < center.x + center.width &&
+            center.x < rect.x + rect.width &&
+            rect.y < center.y + center.height &&
+            center.y < rect.y + rect.height
+        ).toBe(false);
+        for (const other of rects.slice(index + 1))
+          expect(
+            rect.x < other.x + other.width &&
+              other.x < rect.x + rect.width &&
+              rect.y < other.y + other.height &&
+              other.y < rect.y + rect.height
+          ).toBe(false);
+      }
+    }
+  });
+
+  test("a crowded custom layout still yields a valid placement", () => {
+    const crowded: InputProfile = {
+      ...defaultProfile("@meshwork/demo"),
+      touch: Array.from(
+        { length: MAX_TOUCH_CONTROLS - 1 },
+        (_, index): TouchControl => ({
+          id: `t${index}`,
+          label: "T",
+          portrait: { x: 0, y: 0, width: 100, height: 100 },
+          landscape: { x: 0, y: 0, width: 100, height: 100 }
+        })
+      )
+    };
+    const found = discoverActions(crowded, [{ id: "fire", label: "Fire" }]);
+    expect(found.touch).toHaveLength(MAX_TOUCH_CONTROLS);
+    expect(readProfile(found)).toEqual(found);
   });
 
   test("skips invalid default chords and respects every limit", () => {
@@ -722,10 +893,8 @@ describe("action discovery", () => {
         (_, index): TouchControl => ({
           id: `t${index}`,
           label: "T",
-          x: 0,
-          y: 0,
-          width: 4,
-          height: 4
+          portrait: { x: 0, y: 0, width: 4, height: 4 },
+          landscape: { x: 0, y: 0, width: 4, height: 4 }
         })
       )
     };
@@ -830,6 +999,54 @@ describe("binding conflicts", () => {
         bindings: [
           { layer: 0, chord: [key("KeyA")], target: act("x") },
           { layer: 1, chord: [key("KeyA"), key("KeyB")], target: act("y") }
+        ]
+      })
+    ).toEqual([]);
+  });
+
+  test("a binding on its layer's toggle chord is an error unless the layer has its own exit", () => {
+    const toggle = (layer: number, code: string, to = 1): ProfileBinding => ({
+      layer,
+      chord: [key("ShiftLeft"), key(code)],
+      target: { kind: "layer", layer: to, mode: "toggle" }
+    });
+    const trapped: InputProfile = {
+      ...profile,
+      bindings: [
+        toggle(0, "KeyW"),
+        // Chords are sets: the order of the members does not matter.
+        { layer: 1, chord: [key("KeyW"), key("ShiftLeft")], target: act("x") },
+        { layer: 0, chord: [key("ShiftLeft"), key("KeyW")], target: act("z") }
+      ]
+    };
+    expect(findConflicts(trapped)).toEqual([
+      { severity: "error", kind: "duplicate-chord", bindings: [0, 2] },
+      { severity: "error", kind: "toggle-trap", bindings: [1] }
+    ]);
+    expect(
+      findConflicts({
+        ...trapped,
+        bindings: [...trapped.bindings.slice(0, 2), toggle(1, "KeyQ")]
+      })
+    ).toEqual([]);
+    // The same toggle repeated on the layer itself switches it off.
+    expect(
+      findConflicts({
+        ...profile,
+        bindings: [toggle(0, "KeyW"), toggle(1, "KeyW")]
+      })
+    ).toEqual([]);
+    // Hold and one-shot switches end on their own.
+    expect(
+      findConflicts({
+        ...profile,
+        bindings: [
+          {
+            layer: 0,
+            chord: [key("KeyW")],
+            target: { kind: "layer", layer: 1, mode: "oneshot" }
+          },
+          { layer: 1, chord: [key("KeyW")], target: act("x") }
         ]
       })
     ).toEqual([]);

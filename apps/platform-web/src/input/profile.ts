@@ -23,7 +23,9 @@ import {
   type InputSettings,
   type KnownAction,
   type ProfileBinding,
-  type TouchControl
+  type TouchControl,
+  type TouchOrientation,
+  type TouchRect
 } from "./types";
 
 /** Serialized profiles (export and import) are at most this many UTF-8 bytes. */
@@ -57,15 +59,50 @@ export const TILT_NEUTRAL_LIMITS = {
 } as const satisfies Record<keyof InputSettings["tiltNeutral"], Range>;
 
 type Fields = Record<string, unknown>;
-type Rect = Pick<TouchControl, "x" | "y" | "width" | "height">;
 
 const encoder = new TextEncoder();
-// The overlay box is twice as wide as it is tall, so a cell twice as tall in percent is square.
-// The first eight controls get large squares (4 × 2); later ones fall back to a 8 × 4 grid.
-const LARGE_COLUMNS = 4;
+// Two bottom rows of thumb-sized buttons for a 9:19 or 19:9 phone. Additional
+// controls fill smaller slots along the sides without covering the center.
 const LARGE_SLOTS = 8;
-const SMALL_COLUMNS = 8;
-const GRID_GAP_X = 1;
+const PORTRAIT_SLOTS: readonly TouchRect[] = Array.from(
+  { length: MAX_TOUCH_CONTROLS },
+  (_, index) => {
+    const column = index % 4;
+    if (index < LARGE_SLOTS)
+      return {
+        x: 1.5 + column * 25,
+        y: 89 - Math.floor(index / 4) * 11,
+        width: 22,
+        height: 10
+      };
+    const row = Math.floor((index - LARGE_SLOTS) / 4);
+    return {
+      x: column < 2 ? 0.5 + column * 11 : 78 + (column - 2) * 11,
+      y: 72.5 - row * 5.5,
+      width: 10.5,
+      height: 5
+    };
+  }
+);
+// Outer left, outer right, inner left, inner right, then the same row above.
+const LANDSCAPE_SLOTS: readonly TouchRect[] = Array.from(
+  { length: MAX_TOUCH_CONTROLS },
+  (_, index) => {
+    const large = index < LARGE_SLOTS;
+    const slot = large ? index : index - LARGE_SLOTS;
+    const columns = large ? 4 : 8;
+    const column = slot % columns;
+    const row = Math.floor(slot / columns);
+    const width = large ? 9.5 : 4.5;
+    const inset = 0.25 + Math.floor(column / 2) * (large ? 10 : 5);
+    return {
+      x: column % 2 === 0 ? inset : 100 - inset - width,
+      y: large ? 78 - row * 21.5 : 46 - row * 10,
+      width,
+      height: large ? 21 : 9.5
+    };
+  }
+);
 
 function fail(message: string): never {
   throw new TypeError(`Invalid input profile: ${message}`);
@@ -192,23 +229,26 @@ function readTarget(value: unknown, path: string): BindingTarget {
     mode: target.mode
   };
 }
-function readTouch(value: unknown, path: string): TouchControl {
-  const control = exact(
-    value,
-    ["id", "label", "x", "y", "width", "height"],
-    path
-  );
-  if (typeof control.id !== "string" || !TOUCH_CONTROL_ID.test(control.id))
-    fail(`${path}.id must match ${TOUCH_CONTROL_ID.source}`);
+function readTouchRect(value: unknown, path: string): TouchRect {
+  const rect = exact(value, ["x", "y", "width", "height"], path);
   const position = { minimum: 0, maximum: 100 };
   const size = { minimum: 4, maximum: 100 };
   return {
+    x: number(rect.x, `${path}.x`, position),
+    y: number(rect.y, `${path}.y`, position),
+    width: number(rect.width, `${path}.width`, size),
+    height: number(rect.height, `${path}.height`, size)
+  };
+}
+function readTouch(value: unknown, path: string): TouchControl {
+  const control = exact(value, ["id", "label", "portrait", "landscape"], path);
+  if (typeof control.id !== "string" || !TOUCH_CONTROL_ID.test(control.id))
+    fail(`${path}.id must match ${TOUCH_CONTROL_ID.source}`);
+  return {
     id: control.id,
     label: text(control.label, `${path}.label`, 1, MAX_LABEL_LENGTH),
-    x: number(control.x, `${path}.x`, position),
-    y: number(control.y, `${path}.y`, position),
-    width: number(control.width, `${path}.width`, size),
-    height: number(control.height, `${path}.height`, size)
+    portrait: readTouchRect(control.portrait, `${path}.portrait`),
+    landscape: readTouchRect(control.landscape, `${path}.landscape`)
   };
 }
 function readAction(value: unknown, path: string): KnownAction {
@@ -278,7 +318,7 @@ export function readProfile(value: unknown): InputProfile {
   );
   if (profile.format !== "meshwork-input-profile")
     fail("format must be meshwork-input-profile");
-  if (profile.version !== 1) fail("version must be 1");
+  if (profile.version !== 2) fail("version must be 2");
   const touch = list(profile.touch, "touch", 0, MAX_TOUCH_CONTROLS).map(
     (control, index) => readTouch(control, `touch[${index}]`)
   );
@@ -295,7 +335,7 @@ export function readProfile(value: unknown): InputProfile {
   );
   return {
     format: "meshwork-input-profile",
-    version: 1,
+    version: 2,
     application: text(
       profile.application,
       "application",
@@ -335,7 +375,7 @@ export function serializeProfile(profile: InputProfile): string {
 export function defaultProfile(application: string): InputProfile {
   return {
     format: "meshwork-input-profile",
-    version: 1,
+    version: 2,
     application,
     layers: ["Base"],
     bindings: [],
@@ -371,39 +411,41 @@ function touchId(action: string, touch: readonly TouchControl[]): string {
   }
   return id;
 }
-function gridSlot(columns: number, index: number): Rect {
-  const cellX = 100 / columns;
-  const cellY = 2 * cellX;
-  const column = index % columns;
-  const row = Math.floor(index / columns);
-  return {
-    x: column * cellX + GRID_GAP_X,
-    y: 100 - (row + 1) * cellY + 2 * GRID_GAP_X,
-    width: cellX - 2 * GRID_GAP_X,
-    height: cellY - 4 * GRID_GAP_X
-  };
-}
-const GRID: readonly Rect[] = [
-  ...Array.from({ length: LARGE_SLOTS }, (_, index) =>
-    gridSlot(LARGE_COLUMNS, index)
-  ),
-  ...Array.from({ length: MAX_TOUCH_CONTROLS }, (_, index) =>
-    gridSlot(SMALL_COLUMNS, index)
-  )
-];
-/** Bottom-up rows of square buttons; the first slot no existing control covers. */
-function freeSlot(touch: readonly TouchControl[]): Rect {
-  const free = GRID.find(
-    slot =>
-      !touch.some(
-        control =>
-          control.x < slot.x + slot.width &&
-          slot.x < control.x + control.width &&
-          control.y < slot.y + slot.height &&
-          slot.y < control.y + control.height
-      )
+function firstFreeSlot(
+  controls: readonly TouchControl[],
+  orientation: TouchOrientation,
+  slots: readonly TouchRect[]
+): TouchRect {
+  const free = slots.find(slot =>
+    controls.every(control => {
+      const rect = control[orientation];
+      return (
+        rect.x >= slot.x + slot.width ||
+        slot.x >= rect.x + rect.width ||
+        rect.y >= slot.y + slot.height ||
+        slot.y >= rect.y + rect.height
+      );
+    })
   );
-  return free ?? gridSlot(SMALL_COLUMNS, touch.length % MAX_TOUCH_CONTROLS);
+  // Even when the user covers every edge slot, a new control is still editable.
+  return free ?? slots[controls.length % slots.length]!;
+}
+
+/**
+ * The first free placement for a new on-screen control in each orientation.
+ * The orientations are searched independently, so a control only occupies the
+ * slot its own rect covers. Two rows of large thumb buttons come first, then
+ * compact slots along the same stage edges; from an empty profile, every
+ * placement up to the control limit stays out of the center and never overlaps
+ * another control.
+ */
+export function defaultTouchPlacement(
+  controls: readonly TouchControl[]
+): Pick<TouchControl, "portrait" | "landscape"> {
+  return {
+    portrait: { ...firstFreeSlot(controls, "portrait", PORTRAIT_SLOTS) },
+    landscape: { ...firstFreeSlot(controls, "landscape", LANDSCAPE_SLOTS) }
+  };
 }
 
 /**
@@ -450,7 +492,7 @@ export function discoverActions(
       touch.push({
         id,
         label: clip(action.label.trim() || action.id, MAX_LABEL_LENGTH),
-        ...freeSlot(touch)
+        ...defaultTouchPlacement(touch)
       });
       bindings.push({
         layer: 0,
@@ -482,7 +524,21 @@ export type BindingError =
   /** A hold-layer target on a chord that contains an impulse and can never be held. */
   | "hold-impulse"
   /** A touch control the profile does not define. */
-  | "unknown-touch";
+  | "unknown-touch"
+  /**
+   * Bound on the chord that toggles its own layer on from a lower layer, in a layer with no toggle
+   * of its own: the higher layer would win and the layer could never be switched off again.
+   */
+  | "toggle-trap";
+
+function togglesLayer(binding: ProfileBinding, layer: number): boolean {
+  const { target } = binding;
+  return (
+    target.kind === "layer" &&
+    target.mode === "toggle" &&
+    target.layer === layer
+  );
+}
 
 export function bindingErrors(
   profile: InputProfile,
@@ -516,6 +572,20 @@ export function bindingErrors(
     )
   )
     errors.push("unknown-touch");
+  const { layer } = binding;
+  if (layer > 0 && !togglesLayer(binding, layer)) {
+    const entries = profile.bindings.filter(
+      other => other.layer < layer && togglesLayer(other, layer)
+    );
+    const key = entries.length ? chordKey(chord) : "";
+    if (
+      entries.some(entry => chordKey(entry.chord) === key) &&
+      !profile.bindings.some(
+        other => other.layer === layer && togglesLayer(other, layer)
+      )
+    )
+      errors.push("toggle-trap");
+  }
   return errors;
 }
 

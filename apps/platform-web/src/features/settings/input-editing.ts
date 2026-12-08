@@ -1,4 +1,5 @@
 import {
+  defaultTouchPlacement,
   INPUT_SETTING_LIMITS,
   MAX_LABEL_LENGTH,
   TILT_NEUTRAL_LIMITS
@@ -11,12 +12,12 @@ import {
   type InputProfile,
   type InputSettings,
   type ProfileBinding,
-  type TouchControl
+  type TouchControl,
+  type TouchOrientation,
+  type TouchRect
 } from "../../input/types";
 import { isImpulseControl } from "../../runtime/scene";
 
-/** Placement of an on-screen control, in percent of the overlay. */
-export type TouchRect = Pick<TouchControl, "x" | "y" | "width" | "height">;
 export type ThresholdSetting = keyof typeof INPUT_SETTING_LIMITS;
 
 /** Smallest on-screen control size the profile format allows, in percent. */
@@ -236,7 +237,7 @@ export function resizeTouchRect(
   });
 }
 
-/** Adds an unbound control with a fresh id in the middle of the overlay. */
+/** Adds an unbound control with a fresh id at the next free default placement. */
 export function addTouchControl(
   profile: InputProfile,
   label: string
@@ -249,14 +250,23 @@ export function addTouchControl(
     ...profile,
     touch: [
       ...profile.touch,
-      { id: `button-${number}`, label, x: 44, y: 44, width: 12, height: 12 }
+      {
+        id: `button-${number}`,
+        label,
+        ...defaultTouchPlacement(profile.touch)
+      }
     ]
   };
 }
 
+/**
+ * Changes a control's shared label and/or its placement in one orientation;
+ * the other orientation keeps its placement.
+ */
 export function updateTouchControl(
   profile: InputProfile,
   id: string,
+  orientation: TouchOrientation,
   change: Partial<TouchRect> & { label?: string }
 ): InputProfile {
   return {
@@ -264,7 +274,10 @@ export function updateTouchControl(
     touch: profile.touch.map(control => {
       if (control.id !== id) return control;
       const { label = control.label, ...rect } = change;
-      return { id, label, ...fitTouchRect({ ...control, ...rect }) };
+      const next: TouchControl = { ...control, label };
+      if (Object.keys(rect).length > 0)
+        next[orientation] = fitTouchRect({ ...control[orientation], ...rect });
+      return next;
     })
   };
 }

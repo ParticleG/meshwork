@@ -1,28 +1,39 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, useId } from "vue";
+import { computed, ref, shallowRef, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { MAX_LABEL_LENGTH } from "../../../input/profile";
 import {
   MAX_TOUCH_CONTROLS,
   type InputProfile,
-  type TouchControl
+  type TouchControl,
+  type TouchOrientation,
+  type TouchRect
 } from "../../../input/types";
+import type { ImageRef, Scene } from "../../../runtime/platform";
+import SceneGrid from "../../play/SceneGrid.vue";
 import {
   addTouchControl,
   fitTouchRect,
   readLabel,
   removeTouchControl,
   resizeTouchRect,
-  updateTouchControl,
-  type TouchRect
+  updateTouchControl
 } from "../input-editing";
 
 /**
- * Lays out the on-screen controls in a box shaped like the play overlay:
- * drag a control to move it, drag its corner to resize it, or use the arrow
- * keys (with Shift to resize) and the numeric fields.
+ * Edits the on-screen controls on a stage shaped like the device screen. The
+ * preview uses the discovery session's first scene, so it never starts the
+ * application a second time, and both orientations are laid out separately.
  */
-const props = defineProps<{ profile: InputProfile }>();
+const props = defineProps<{
+  profile: InputProfile;
+  /** The discovery session's first scene, shown behind the controls. */
+  scene: Scene | null;
+  /** Resolves the scene's images while the discovery session is open. */
+  resolveAsset: (image: ImageRef) => string | undefined;
+  /** Whether the preview's discovery session is still starting. */
+  previewLoading: boolean;
+}>();
 const emit = defineEmits<{ change: [profile: InputProfile] }>();
 const { t } = useI18n();
 const id = useId();
@@ -33,6 +44,34 @@ const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
   ArrowUp: [0, -1],
   ArrowDown: [0, 1]
 };
+const ORIENTATIONS: readonly TouchOrientation[] = ["portrait", "landscape"];
+const orientationOptions = computed(() =>
+  ORIENTATIONS.map(value => ({
+    value,
+    label: t(`settings.input.touch.${value}`)
+  }))
+);
+
+/** The device screen, used for the default layout and the preview's shape. */
+const screenSize = (() => {
+  if (typeof window === "undefined") return { width: 1, height: 1 };
+  return {
+    width: Math.max(1, window.screen.width),
+    height: Math.max(1, window.screen.height)
+  };
+})();
+const orientation = ref<TouchOrientation>(
+  screenSize.width > screenSize.height ? "landscape" : "portrait"
+);
+const aspect = computed(() => {
+  const short = Math.min(screenSize.width, screenSize.height);
+  const long = Math.max(screenSize.width, screenSize.height);
+  return orientation.value === "portrait" ? short / long : long / short;
+});
+const stageStyle = computed(() => ({
+  "--touch-aspect": String(aspect.value)
+}));
+
 const overlay = ref<HTMLElement | null>(null);
 const selected = ref<string | null>(null);
 const removing = ref(false);
@@ -40,6 +79,7 @@ const removing = ref(false);
 const drag = shallowRef<{
   id: string;
   pointer: number;
+  orientation: TouchOrientation;
   resize: boolean;
   x: number;
   y: number;
@@ -49,6 +89,7 @@ const drag = shallowRef<{
 const current = computed(() =>
   props.profile.touch.find(control => control.id === selected.value)
 );
+const currentRect = computed(() => current.value?.[orientation.value]);
 const uses = computed(() => {
   const control = current.value?.id;
   return props.profile.bindings.filter(({ chord }) =>
@@ -58,8 +99,35 @@ const uses = computed(() => {
   ).length;
 });
 
+watch(orientation, () => {
+  drag.value = null;
+});
+
 function placement(control: TouchControl): TouchRect {
-  return drag.value?.id === control.id ? drag.value.rect : control;
+  return drag.value?.id === control.id
+    ? drag.value.rect
+    : control[orientation.value];
+}
+
+function rectStyle(control: TouchControl): Record<string, string> {
+  const rect = placement(control);
+  return {
+    left: `${rect.x}%`,
+    top: `${rect.y}%`,
+    width: `${rect.width}%`,
+    height: `${rect.height}%`
+  };
+}
+
+function controlLabel(control: TouchControl): string {
+  const rect = control[orientation.value];
+  return t("settings.input.touch.control", {
+    label: control.label,
+    x: rect.x,
+    y: rect.y,
+    width: rect.width,
+    height: rect.height
+  });
 }
 
 function start(
@@ -68,34 +136,31 @@ function start(
   resize: boolean
 ): void {
   if (event.pointerType === "mouse" && event.button !== 0) return;
+  if (drag.value !== null) return;
   selected.value = control.id;
   try {
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
   } catch {
     return; // The pointer is no longer active.
   }
-  const { x, y, width, height } = control;
+  const rect = control[orientation.value];
   drag.value = {
     id: control.id,
     pointer: event.pointerId,
+    orientation: orientation.value,
     resize,
     x: event.clientX,
     y: event.clientY,
-    start: { x, y, width, height },
-    rect: { x, y, width, height }
+    start: rect,
+    rect
   };
 }
 
 function move(event: PointerEvent): void {
   const active = drag.value;
+  if (active === null || active.pointer !== event.pointerId) return;
   const box = overlay.value?.getBoundingClientRect();
-  if (
-    active?.pointer !== event.pointerId ||
-    box === undefined ||
-    box.width <= 0 ||
-    box.height <= 0
-  )
-    return;
+  if (box === undefined || box.width <= 0 || box.height <= 0) return;
   const dx = ((event.clientX - active.x) / box.width) * 100;
   const dy = ((event.clientY - active.y) / box.height) * 100;
   const { start: from } = active;
@@ -109,11 +174,14 @@ function move(event: PointerEvent): void {
 
 function end(event: PointerEvent): void {
   const active = drag.value;
-  if (active?.pointer !== event.pointerId) return;
+  if (active === null || active.pointer !== event.pointerId) return;
   drag.value = null;
   const { start: from, rect } = active;
   if (RECT_FIELDS.some(field => from[field] !== rect[field]))
-    emit("change", updateTouchControl(props.profile, active.id, rect));
+    emit(
+      "change",
+      updateTouchControl(props.profile, active.id, active.orientation, rect)
+    );
 }
 
 function cancel(event: PointerEvent): void {
@@ -127,14 +195,16 @@ function nudge(event: KeyboardEvent, control: TouchControl): void {
   if (arrow === undefined) return;
   event.preventDefault();
   const [dx, dy] = arrow;
+  const rect = control[orientation.value];
   emit(
     "change",
     updateTouchControl(
       props.profile,
       control.id,
+      orientation.value,
       event.shiftKey
-        ? { width: control.width + dx, height: control.height + dy }
-        : { x: control.x + dx, y: control.y + dy }
+        ? { width: rect.width + dx, height: rect.height + dy }
+        : { x: rect.x + dx, y: rect.y + dy }
     )
   );
 }
@@ -154,14 +224,22 @@ function place(
     return;
   const change: Partial<TouchRect> = {};
   change[field] = value;
-  emit("change", updateTouchControl(props.profile, control.id, change));
+  emit(
+    "change",
+    updateTouchControl(props.profile, control.id, orientation.value, change)
+  );
 }
 
 function relabel(input: string | number | null): void {
   const label = readLabel(input === null ? "" : String(input));
   const control = current.value;
   if (control !== undefined && label !== undefined && label !== control.label)
-    emit("change", updateTouchControl(props.profile, control.id, { label }));
+    emit(
+      "change",
+      updateTouchControl(props.profile, control.id, orientation.value, {
+        label
+      })
+    );
 }
 
 function add(): void {
@@ -177,6 +255,7 @@ function add(): void {
 function remove(): void {
   const control = current.value;
   removing.value = false;
+  drag.value = null;
   if (control === undefined) return;
   selected.value = null;
   emit("change", removeTouchControl(props.profile, control.id));
@@ -192,56 +271,74 @@ function remove(): void {
       }}</p>
     </q-card-section>
     <q-card-section class="q-pt-none">
-      <div
-        ref="overlay"
-        class="meshwork-touch-overlay meshwork-touch-surface touch-preview"
-        role="group"
-        :aria-label="t('settings.input.touch.preview')"
-        :aria-describedby="`${id}-help`"
-        @pointermove="move"
-        @pointerup="end"
-        @pointercancel="cancel"
-      >
-        <div
-          v-for="control in profile.touch"
-          :key="control.id"
-          class="touch-control"
-          :class="{ 'touch-control--selected': control.id === selected }"
-          :style="{
-            left: `${placement(control).x}%`,
-            top: `${placement(control).y}%`,
-            width: `${placement(control).width}%`,
-            height: `${placement(control).height}%`
-          }"
-          role="button"
-          tabindex="0"
-          :aria-pressed="control.id === selected"
-          :aria-label="
-            t('settings.input.touch.control', {
-              label: control.label,
-              x: control.x,
-              y: control.y,
-              width: control.width,
-              height: control.height
-            })
-          "
-          @pointerdown="start($event, control, false)"
-          @focus="selected = control.id"
-          @keydown="nudge($event, control)"
-        >
-          <span class="touch-control__label">{{ control.label }}</span>
-          <span
-            class="touch-control__handle"
-            aria-hidden="true"
-            @pointerdown.stop="start($event, control, true)"
+      <fieldset class="q-ma-none q-pa-none q-mb-xs touch-orientation">
+        <legend class="meshwork-visually-hidden">{{
+          t("settings.input.touch.orientation")
+        }}</legend>
+        <div class="row">
+          <q-radio
+            v-for="option in orientationOptions"
+            :key="option.value"
+            v-model="orientation"
+            :val="option.value"
+            :label="option.label"
+            :name="`${id}-orientation`"
+            class="q-mr-md"
           />
         </div>
+      </fieldset>
+      <div
+        class="meshwork-stage meshwork-stage--fitted meshwork-touch-surface touch-stage"
+        :style="stageStyle"
+      >
+        <SceneGrid v-if="scene" :scene="scene" :resolve-asset="resolveAsset" />
+        <div
+          ref="overlay"
+          class="meshwork-touch-overlay"
+          role="group"
+          :aria-label="t('settings.input.touch.preview')"
+          :aria-describedby="`${id}-help`"
+          @pointermove="move"
+          @pointerup="end"
+          @pointercancel="cancel"
+          @lostpointercapture="cancel"
+        >
+          <div
+            v-for="control in profile.touch"
+            :key="control.id"
+            class="meshwork-touch-control touch-editor-control"
+            :class="{
+              'meshwork-touch-control--active': control.id === selected,
+              'touch-editor-control--dragging': drag?.id === control.id
+            }"
+            :style="rectStyle(control)"
+            role="button"
+            tabindex="0"
+            :aria-pressed="control.id === selected"
+            :aria-label="controlLabel(control)"
+            @pointerdown="start($event, control, false)"
+            @focus="selected = control.id"
+            @keydown="nudge($event, control)"
+          >
+            <span class="touch-editor-control__label">{{ control.label }}</span>
+            <span
+              class="touch-editor-control__handle"
+              aria-hidden="true"
+              @pointerdown.stop="start($event, control, true)"
+            />
+          </div>
+        </div>
       </div>
+      <p v-if="!scene" class="meshwork-help q-mt-sm" role="status">{{
+        previewLoading
+          ? t("settings.input.touch.previewLoading")
+          : t("settings.input.touch.previewUnavailable")
+      }}</p>
       <p v-if="profile.touch.length === 0" class="meshwork-help q-mt-sm">{{
         t("settings.input.touch.empty")
       }}</p>
     </q-card-section>
-    <q-card-section v-if="current" class="q-pt-none">
+    <q-card-section v-if="current && currentRect" class="q-pt-none">
       <h4 class="text-subtitle1 text-weight-bold q-my-none">{{
         t("settings.input.touch.selected", { label: current.label })
       }}</h4>
@@ -259,7 +356,7 @@ function remove(): void {
         </div>
         <div v-for="field in RECT_FIELDS" :key="field" class="col-6 col-sm-2">
           <q-input
-            :model-value="current[field]"
+            :model-value="currentRect[field]"
             type="number"
             outlined
             dense
@@ -326,39 +423,38 @@ function remove(): void {
 </template>
 
 <style scoped>
-.touch-preview {
-  overflow: hidden;
-  border: var(--meshwork-border-thin) solid var(--meshwork-line);
-  border-radius: var(--meshwork-radius-md);
-  background: var(--meshwork-surface-strong);
+.touch-orientation {
+  min-inline-size: 0;
+  border: 0;
 }
 
-.touch-control {
-  position: absolute;
-  display: grid;
-  place-items: center;
-  box-sizing: border-box;
-  overflow: hidden;
-  border: 0.125rem solid var(--meshwork-accent);
-  border-radius: var(--meshwork-radius-sm);
-  background: var(--meshwork-accent-soft);
-  color: var(--meshwork-ink);
-  font-size: var(--meshwork-font-code);
+/* Keep the whole stage in reach below the app header and orientation switch. */
+.meshwork-stage.touch-stage {
+  --touch-aspect: 1;
+  inline-size: min(100%, calc(min(80dvh, 100dvh - 7rem) * var(--touch-aspect)));
+  block-size: auto;
+  aspect-ratio: var(--touch-aspect);
+  margin-inline: auto;
+}
+
+.touch-editor-control {
   cursor: grab;
 }
 
-.touch-control--selected {
-  background: var(--meshwork-accent);
-  color: var(--meshwork-surface);
+.touch-editor-control--dragging {
+  cursor: grabbing;
 }
 
-.touch-control__label {
-  padding: var(--meshwork-space-1);
-  overflow-wrap: anywhere;
-  text-align: center;
+.touch-editor-control:focus-visible {
+  outline: 2px solid var(--meshwork-accent);
+  outline-offset: 2px;
 }
 
-.touch-control__handle {
+.touch-editor-control__label {
+  pointer-events: none;
+}
+
+.touch-editor-control__handle {
   position: absolute;
   inset: auto 0 0 auto;
   inline-size: 0.75rem;

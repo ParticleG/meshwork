@@ -28,26 +28,44 @@ defineExpose({ container });
     role="group"
     :aria-label="t('game.touchControls')"
   >
-    <q-btn
+    <button
       v-for="control in controls"
       :key="control.id"
-      class="absolute"
+      type="button"
+      class="meshwork-touch-control"
+      :class="{ 'meshwork-touch-control--active': pressed.has(control.id) }"
+      :aria-pressed="pressed.has(control.id)"
       :style="{
-        left: `${control.x}%`,
-        top: `${control.y}%`,
-        width: `${control.width}%`,
-        height: `${control.height}%`,
-        minHeight: 0
+        '--portrait-x': `${control.portrait.x}%`,
+        '--portrait-y': `${control.portrait.y}%`,
+        '--portrait-width': `${control.portrait.width}%`,
+        '--portrait-height': `${control.portrait.height}%`,
+        '--landscape-x': `${control.landscape.x}%`,
+        '--landscape-y': `${control.landscape.y}%`,
+        '--landscape-width': `${control.landscape.width}%`,
+        '--landscape-height': `${control.landscape.height}%`
       }"
-      color="primary"
-      :outline="!pressed.has(control.id)"
-      :unelevated="pressed.has(control.id)"
-      no-caps
-      dense
-      :ripple="false"
-      tabindex="-1"
-      :label="control.label"
       @click="pointerlessClick($event) && emit('activate', control.id)"
-    />
+      >{{ control.label }}</button
+    >
   </div>
 </template>
+
+<style scoped>
+.meshwork-touch-control {
+  left: var(--portrait-x);
+  top: var(--portrait-y);
+  width: var(--portrait-width);
+  height: var(--portrait-height);
+}
+
+/* The adapter hit-tests this same box; a square stage uses portrait. */
+@container (orientation: landscape) {
+  .meshwork-touch-control {
+    left: var(--landscape-x);
+    top: var(--landscape-y);
+    width: var(--landscape-width);
+    height: var(--landscape-height);
+  }
+}
+</style>

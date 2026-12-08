@@ -67,7 +67,14 @@ function profile(
     ...defaultProfile("@meshwork/test"),
     layers,
     bindings,
-    touch: [{ id: "fire", label: "Fire", x: 0, y: 0, width: 10, height: 10 }]
+    touch: [
+      {
+        id: "fire",
+        label: "Fire",
+        portrait: { x: 0, y: 0, width: 10, height: 10 },
+        landscape: { x: 0, y: 0, width: 10, height: 10 }
+      }
+    ]
   };
 }
 
@@ -456,4 +463,23 @@ describe("input layers", () => {
     expect(resolver.handle(up(A, 7))).toEqual([]);
     expect(resolver.handle(down(A, 8))).toEqual([press("new", 8)]);
   });
+});
+
+test("a toggle chord rebound on its own layer still switches the layer off", () => {
+  const resolver = createResolver(
+    profile([
+      bind(0, [FN], layer(1, "toggle")),
+      bind(0, [A], act("base")),
+      bind(1, [FN], act("trap")),
+      bind(1, [A], act("fn"))
+    ])
+  );
+  expect(resolver.handle(down(FN, 0))).toEqual([]);
+  resolver.handle(up(FN, 1));
+  expect(resolver.handle(down(A, 2))).toEqual([press("fn", 2)]);
+  resolver.handle(up(A, 3));
+  expect(resolver.handle(down(FN, 4))).toEqual([]);
+  expect(resolver.layers().toggled).toEqual([]);
+  resolver.handle(up(FN, 5));
+  expect(resolver.handle(down(A, 6))).toEqual([press("base", 6)]);
 });

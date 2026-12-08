@@ -84,6 +84,10 @@ export default {
     keyboardHint:
       "While the board has focus, the keys, buttons and gestures bound to actions control the application. The arrow keys move between cells when no action uses them, and Enter selects the focused cell. Change bindings in All settings.",
     touchControls: "Touch controls",
+    sessionNavigation: "Session navigation",
+    sessionMenu: "Session menu",
+    enterImmersive: "Enter immersive mode",
+    exitImmersive: "Exit immersive mode",
     recordActions: "Record actions",
     save: "Save game",
     saveReplay: "Save replay",

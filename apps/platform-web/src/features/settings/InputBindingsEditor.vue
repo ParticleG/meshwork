@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, shallowRef, useId, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  useId,
+  watch
+} from "vue";
 import { useI18n } from "vue-i18n";
 import {
   defaultProfile,
@@ -12,6 +21,8 @@ import {
   startGame,
   type AppSettings,
   type GameSession,
+  type ImageRef,
+  type Scene,
   type ValidatedNmeshPackage
 } from "../../runtime/platform";
 import type { SettingsUpdate } from "./app-settings";
@@ -71,6 +82,12 @@ const discovering = ref(false);
 const resetting = ref(false);
 const error = ref<string | null>(null);
 const notice = ref<string | null>(null);
+/** The throwaway discovery session kept open so the preview can resolve its images. */
+const previewSession = shallowRef<GameSession | null>(null);
+const previewScene = shallowRef<Scene | null>(null);
+const previewLoading = ref(true);
+let previewOpening: Promise<GameSession> | null = null;
+let disposed = false;
 const subject = computed((): string => {
   const value = request.value;
   const current = profile.value;
@@ -128,23 +145,67 @@ async function show(index: number): Promise<void> {
 }
 
 /**
+ * Opens the throwaway session once. Its first scene backs the layout preview,
+ * and the session stays open so the preview can resolve the scene's images;
+ * discovery reuses it instead of starting the application a second time.
+ */
+function openPreview(): Promise<GameSession> {
+  const open = previewSession.value;
+  if (open !== null) return Promise.resolve(open);
+  if (previewOpening !== null) return previewOpening;
+  previewLoading.value = true;
+  previewOpening = startGame(props.application, props.version, 0, {
+    network: [],
+    userData: false
+  })
+    .then(session => {
+      if (disposed) {
+        session.close();
+        throw new Error(t("settings.input.discovery.error"));
+      }
+      previewSession.value = session;
+      previewScene.value = session.scene;
+      return session;
+    })
+    .finally(() => {
+      previewLoading.value = false;
+      previewOpening = null;
+    });
+  return previewOpening;
+}
+
+function resolvePreviewAsset(image: ImageRef): string | undefined {
+  return previewSession.value?.assetUrl(image);
+}
+
+onMounted(() => {
+  // The preview always opens once, so fresh profiles and cell-only games still
+  // show their first scene behind the controls.
+  void openPreview().catch(() => undefined);
+});
+
+onBeforeUnmount(() => {
+  disposed = true;
+  previewSession.value?.close();
+  previewSession.value = null;
+  previewScene.value = null;
+});
+
+/**
  * Starts the application without network or data access to read the actions
- * of its first scene, then closes it. A reset starts again from the default
- * profile, which is stored even when the application cannot start.
+ * of its first scene. The session stays open for the preview. A reset starts
+ * again from the default profile, which is stored even when the application
+ * cannot start.
  */
 async function discover(reset: boolean): Promise<void> {
   discovering.value = true;
   error.value = null;
   notice.value = null;
-  let session: GameSession | undefined;
   let next: InputProfile | undefined = reset
     ? defaultProfile(props.application)
     : undefined;
   try {
-    session = await startGame(props.application, props.version, 0, {
-      network: [],
-      userData: false
-    });
+    const session = await openPreview();
     // Discovered against the profile as it is now; it may have changed meanwhile.
     const base = next ?? profile.value;
     next = discoverActions(base, session.scene.actions);
@@ -159,7 +220,6 @@ async function discover(reset: boolean): Promise<void> {
         ? cause.message
         : t("settings.input.discovery.error");
   } finally {
-    session?.close();
     discovering.value = false;
   }
   if (next !== undefined && next !== profile.value) commit(next);
@@ -222,7 +282,13 @@ function reset(): void {
       @change="commit"
     />
     <LayersPanel :profile="profile" @change="commit" />
-    <TouchLayoutEditor :profile="profile" @change="commit" />
+    <TouchLayoutEditor
+      :profile="profile"
+      :scene="previewScene"
+      :resolve-asset="resolvePreviewAsset"
+      :preview-loading="previewLoading"
+      @change="commit"
+    />
     <DeviceSettingsPanel :profile="profile" @change="commit" />
 
     <q-card flat bordered class="meshwork-panel">

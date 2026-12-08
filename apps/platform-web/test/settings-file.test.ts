@@ -340,6 +340,25 @@ describe("settings files", () => {
     await rejects(
       read(
         edited(text, document => {
+          const input = document.input as Record<string, unknown>;
+          input.version = 1;
+          input.touch = [
+            {
+              id: "fire",
+              label: "Fire",
+              x: 0,
+              y: 0,
+              width: 10,
+              height: 10
+            }
+          ];
+        })
+      ),
+      /Invalid input profile: version must be 2/
+    );
+    await rejects(
+      read(
+        edited(text, document => {
           (document.input as Record<string, unknown>).application =
             "@example/other";
         })

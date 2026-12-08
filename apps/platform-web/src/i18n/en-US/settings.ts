@@ -200,6 +200,8 @@ export default {
         "{binding} holds a layer with a chord that cannot be held. Choose toggle or one-shot.",
       unknownTouch:
         "{binding} uses an on-screen control that no longer exists.",
+      toggleTrap:
+        "{binding} uses the control that toggles {layer} on. It is ignored, because otherwise {layer} could not be switched off again. Bind another control, or add a toggle for {layer} on {layer} itself.",
       duplicateChord:
         "{chord} is bound {count} times on {layer}; only the first binding works.",
       subsetChord:
@@ -231,8 +233,14 @@ export default {
     },
     touch: {
       title: "On-screen controls",
-      help: "Drag a control to move it and its corner to resize it. With a control focused, the arrow keys move it and Shift with the arrow keys resizes it. Positions and sizes are in percent of the play area.",
+      help: "Drag a control to move it and its corner to resize it. With a control focused, the arrow keys move it and Shift with the arrow keys resizes it. Portrait and landscape layouts are edited separately, while the label is shared; positions and sizes are in percent of the play area.",
+      orientation: "Layout",
+      portrait: "Portrait",
+      landscape: "Landscape",
       preview: "On-screen control layout",
+      previewLoading: "Loading the board preview…",
+      previewUnavailable:
+        "The board preview is unavailable, so the controls are shown on an empty stage. You can still edit them.",
       control: "{label}: left {x}, top {y}, {width} by {height}",
       empty: "No on-screen controls yet.",
       selected: "Selected: {label}",

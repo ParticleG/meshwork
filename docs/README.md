@@ -109,6 +109,8 @@ Each application has one settings page, reached from the game page and the packa
 
 The **Controls** tab edits the input profile of the application: up to four layers with hold, toggle and one-shot switching, chords of up to four controls on any device, and conflict warnings. Supported controls are keyboard keys, gamepad buttons and stick directions, mouse buttons and wheel, on-screen touch controls (several can be held at once), tap, double-tap, two-finger tap, long-press and swipe gestures, device tilt and shake. Tilt and shake require a user gesture to grant motion access on some browsers. The page exports and imports the whole settings document, including the profile, as JSON.
 
+Live play uses an immersive stage by default on touch-first devices or when on-screen controls are shown. Its menu includes Save, Settings, and Exit immersive mode. Translucent controls float over the board; tap or swipe between them to reach the board itself. In **Controls**, choose **Portrait** or **Landscape** to position buttons over the first scene. Each layout is saved separately; live play uses the landscape layout only when its stage is wider than tall. Input profiles use version 2: an older stored profile falls back to defaults, and importing a settings file with an older profile is rejected.
+
 ## Finding and replacing a game rule
 
 Open [`demos/falling-blocks/nmesh.json`](../demos/falling-blocks/nmesh.json). The composition is in the manifest, not in platform registration code:

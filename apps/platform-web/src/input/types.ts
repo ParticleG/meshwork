@@ -24,14 +24,25 @@ export type ProfileBinding = {
   target: BindingTarget;
 };
 
-/** Percentages of the overlay box (0..100); width and height are at least 4. */
-export type TouchControl = {
-  id: string;
-  label: string;
+/**
+ * A control's placement in percent of the stage: its top-left corner and size.
+ * `x` and `y` are 0..100; `width` and `height` are at least 4.
+ */
+export type TouchRect = {
   x: number;
   y: number;
   width: number;
   height: number;
+};
+/** The stage orientation: landscape when the stage box is wider than it is tall. */
+export type TouchOrientation = "portrait" | "landscape";
+
+/** A host-only on-screen control, placed separately in each orientation. */
+export type TouchControl = {
+  id: string;
+  label: string;
+  portrait: TouchRect;
+  landscape: TouchRect;
 };
 
 export type InputSettings = {
@@ -71,7 +82,7 @@ export type KnownAction = { id: string; label: string };
 
 export type InputProfile = {
   format: "meshwork-input-profile";
-  version: 1;
+  version: 2;
   /** Root application package id. */
   application: string;
   layers: string[];

@@ -13,9 +13,24 @@ import {
 } from "./input-devices-fixtures";
 
 const layout: TouchControl[] = [
-  { id: "left", label: "Left", x: 0, y: 0, width: 25, height: 100 },
-  { id: "right", label: "Right", x: 25, y: 0, width: 25, height: 100 },
-  { id: "fire", label: "Fire", x: 75, y: 50, width: 25, height: 50 }
+  {
+    id: "left",
+    label: "Left",
+    portrait: { x: 0, y: 0, width: 50, height: 50 },
+    landscape: { x: 0, y: 0, width: 25, height: 100 }
+  },
+  {
+    id: "right",
+    label: "Right",
+    portrait: { x: 50, y: 0, width: 50, height: 50 },
+    landscape: { x: 25, y: 0, width: 25, height: 100 }
+  },
+  {
+    id: "fire",
+    label: "Fire",
+    portrait: { x: 25, y: 50, width: 50, height: 50 },
+    landscape: { x: 75, y: 50, width: 25, height: 50 }
+  }
 ];
 /** Viewport points inside the container at left 100, top 50, 200 × 100. */
 const LEFT = { clientX: 110, clientY: 60 };
@@ -58,10 +73,31 @@ describe("touch control hit-testing", () => {
     expect(hitTouchControl(layout, box, 260, 90)).toBeUndefined();
   });
 
+  test("picks the rect of the container's orientation", () => {
+    const portrait = { left: 0, top: 0, width: 100, height: 200 };
+    // The same percentage point lands on different controls in each orientation.
+    expect(hitTouchControl(layout, portrait, 30, 50)?.id).toBe("left");
+    expect(hitTouchControl(layout, box, 160, 75)?.id).toBe("right");
+    // A square container counts as portrait.
+    expect(
+      hitTouchControl(layout, { ...box, width: 100, height: 100 }, 130, 75)?.id
+    ).toBe("left");
+  });
+
   test("a later control is on top; an empty box hits nothing", () => {
     const stacked: TouchControl[] = [
-      { id: "big", label: "Big", x: 0, y: 0, width: 50, height: 50 },
-      { id: "small", label: "Small", x: 10, y: 10, width: 10, height: 10 }
+      {
+        id: "big",
+        label: "Big",
+        portrait: { x: 0, y: 0, width: 50, height: 50 },
+        landscape: { x: 0, y: 0, width: 50, height: 50 }
+      },
+      {
+        id: "small",
+        label: "Small",
+        portrait: { x: 10, y: 10, width: 10, height: 10 },
+        landscape: { x: 10, y: 10, width: 10, height: 10 }
+      }
     ];
     const square = { left: 0, top: 0, width: 100, height: 100 };
     expect(hitTouchControl(stacked, square, 15, 15)?.id).toBe("small");
@@ -80,6 +116,26 @@ describe("touch controls adapter", () => {
     fake.advance(30);
     pointer(container, "pointerup", { pointerId: 4, ...LEFT });
     expect(events).toEqual([touch("down", "left"), touch("up", "left", 30)]);
+  });
+
+  test("tracks the controls of a portrait stage; a miss is left alone", () => {
+    const { container, take } = setup();
+    container.rect = { left: 0, top: 0, width: 100, height: 200 };
+    pointer(container, "pointerdown", {
+      pointerId: 3,
+      clientX: 10,
+      clientY: 10
+    });
+    expect(container.captured.has(3)).toBe(true);
+    pointer(container, "pointerup", { pointerId: 3, clientX: 10, clientY: 10 });
+    expect(take()).toEqual([touch("down", "left"), touch("up", "left")]);
+    pointer(container, "pointerdown", {
+      pointerId: 4,
+      clientX: 10,
+      clientY: 150
+    });
+    expect(container.captured.has(4)).toBe(false);
+    expect(take()).toEqual([]);
   });
 
   test("sliding between controls releases one and presses the next", () => {

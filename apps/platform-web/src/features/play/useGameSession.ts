@@ -484,6 +484,7 @@ export function useGameSession(
     profile: input.profile,
     hints: input.hints,
     touchPressed: input.touchPressed,
+    coarsePointer: input.coarsePointer,
     touchVisible: input.touchVisible,
     touchSurface: input.touchSurface,
     motion: input.motion,

@@ -56,7 +56,11 @@ import {
   stringProblem,
   toggleChoice
 } from "../src/features/settings/setting-values";
-import { defaultProfile, findConflicts } from "../src/input/profile";
+import {
+  defaultProfile,
+  defaultTouchPlacement,
+  findConflicts
+} from "../src/input/profile";
 import type { Control, ControlEvent, InputProfile } from "../src/input/types";
 import { settingsPath } from "../src/router/platform-paths";
 import { resolveSettings } from "../src/runtime/settings";
@@ -94,7 +98,12 @@ function profile(): InputProfile {
       { id: "rotate", label: "Rotate" }
     ],
     touch: [
-      { id: "rotate", label: "Rotate", x: 0, y: 0, width: 10, height: 10 }
+      {
+        id: "rotate",
+        label: "Rotate",
+        portrait: { x: 0, y: 0, width: 10, height: 10 },
+        landscape: { x: 70, y: 10, width: 12, height: 12 }
+      }
     ],
     bindings: [
       {
@@ -222,7 +231,12 @@ describe("settings categories", () => {
 describe("control labels", () => {
   test("keys, gamepads, mice, gestures, motion and on-screen controls read naturally", () => {
     const touch = [
-      { id: "rotate", label: "Rotate", x: 0, y: 0, width: 10, height: 10 }
+      {
+        id: "rotate",
+        label: "Rotate",
+        portrait: { x: 0, y: 0, width: 10, height: 10 },
+        landscape: { x: 0, y: 0, width: 10, height: 10 }
+      }
     ];
     const cases: [Control, string][] = [
       [key("KeyZ"), "Z"],
@@ -444,7 +458,7 @@ describe("input profile editing", () => {
     ).toEqual(profile());
   });
 
-  test("on-screen controls stay inside the overlay; removing one removes the bindings using it", () => {
+  test("on-screen controls keep independent orientations, use the shared default, and removing one removes its bindings", () => {
     expect(fitTouchRect({ x: 98.04, y: -3, width: 2, height: 150 })).toEqual({
       x: 96,
       y: 0,
@@ -454,28 +468,46 @@ describe("input profile editing", () => {
     expect(
       resizeTouchRect({ x: 70, y: 10, width: 10, height: 10 }, 50, 1)
     ).toEqual({ x: 70, y: 10, width: 30, height: 4 });
-    const added = addTouchControl(
-      addTouchControl(profile(), "Button"),
-      "Button"
-    );
+    const base = profile();
+    const first = addTouchControl(base, "Button");
+    const firstPlacement = defaultTouchPlacement(base.touch);
+    expect(first.touch[1]).toEqual({
+      id: "button-1",
+      label: "Button",
+      ...firstPlacement
+    });
+    const secondPlacement = defaultTouchPlacement(first.touch);
+    const added = addTouchControl(first, "Button");
     expect(added.touch.map(control => control.id)).toEqual([
       "rotate",
       "button-1",
       "button-2"
     ]);
-    const moved = updateTouchControl(added, "button-1", {
-      x: 95,
+    expect(added.touch[2]).toEqual({
+      id: "button-2",
+      label: "Button",
+      ...secondPlacement
+    });
+    const moved = updateTouchControl(added, "button-1", "portrait", {
+      x: 95
+    });
+    const portrait = fitTouchRect({ ...firstPlacement.portrait, x: 95 });
+    expect(moved.touch[1]!.portrait).toEqual(portrait);
+    expect(moved.touch[1]!.landscape).toEqual(firstPlacement.landscape);
+    const relabeled = updateTouchControl(moved, "button-1", "portrait", {
       label: "Jump"
     });
-    expect(moved.touch[1]).toEqual({
-      id: "button-1",
-      label: "Jump",
-      x: 88,
-      y: 44,
-      width: 12,
-      height: 12
+    expect(relabeled.touch[1]!.label).toBe("Jump");
+    expect(relabeled.touch[1]!.portrait).toEqual(portrait);
+    expect(relabeled.touch[1]!.landscape).toEqual(firstPlacement.landscape);
+    const turned = updateTouchControl(relabeled, "button-1", "landscape", {
+      y: 20
     });
-    const removed = removeTouchControl(profile(), "rotate");
+    expect(turned.touch[1]!.landscape).toEqual(
+      fitTouchRect({ ...firstPlacement.landscape, y: 20 })
+    );
+    expect(turned.touch[1]!.portrait).toEqual(portrait);
+    const removed = removeTouchControl(base, "rotate");
     expect(removed.touch).toEqual([]);
     expect(
       removed.bindings.some(binding =>

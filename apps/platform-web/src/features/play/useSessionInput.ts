@@ -385,6 +385,7 @@ export function useSessionInput(options: {
     profile,
     hints,
     touchPressed,
+    coarsePointer,
     touchVisible,
     touchSurface,
     motion,
