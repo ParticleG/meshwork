@@ -6,6 +6,11 @@ import {
   drawCells,
   sceneAnimates
 } from "../src/features/play/scene-presentation";
+import {
+  PLAY_HEADER_HEIGHT,
+  liveStageOrientation,
+  playStageAspect
+} from "../src/features/play/stage-geometry";
 import type { ImageRef } from "../src/runtime/platform";
 
 describe("scene board presentation", () => {
@@ -98,6 +103,27 @@ describe("scene board presentation", () => {
     expect(requested).toEqual([face]);
     expect(result.tiles[0]?.src).toBe("blob:setting-image");
   });
+});
+
+test("the editor rotates the safe viewport before reserving the immersive header", () => {
+  const portrait = { width: 390, height: 844, insetX: 10, insetY: 34 };
+  const landscape = { width: 844, height: 390, insetX: 34, insetY: 10 };
+  for (const viewport of [portrait, landscape]) {
+    expect(playStageAspect(viewport, "portrait")).toBeCloseTo(
+      380 / (810 - PLAY_HEADER_HEIGHT)
+    );
+    expect(playStageAspect(viewport, "landscape")).toBeCloseTo(
+      810 / (380 - PLAY_HEADER_HEIGHT)
+    );
+  }
+});
+
+test("a short portrait viewport previews the landscape controls actually used by play", () => {
+  const viewport = { width: 390, height: 450, insetX: 0, insetY: 0 };
+  expect(liveStageOrientation(viewport)).toBe("landscape");
+  expect(playStageAspect(viewport, "landscape")).toBeCloseTo(
+    390 / (450 - PLAY_HEADER_HEIGHT)
+  );
 });
 
 test("roving cell navigation does not wrap to another row or past the board", () => {

@@ -117,6 +117,10 @@ const drawerOpen = ref(false);
   --meshwork-tracking-heading: -0.015em;
   --meshwork-tracking-caps: 0.08em;
   --meshwork-tracking-label: 0.04em;
+  --meshwork-safe-top: env(safe-area-inset-top, 0px);
+  --meshwork-safe-right: env(safe-area-inset-right, 0px);
+  --meshwork-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --meshwork-safe-left: env(safe-area-inset-left, 0px);
 }
 
 body {
@@ -341,6 +345,7 @@ button:focus-visible,
 }
 
 .meshwork-immersive {
+  --meshwork-play-bar-height: 44px;
   position: fixed;
   inset: 0;
   /* Above the Quasar header and drawer, below its menu and dialog portals. */
@@ -348,8 +353,9 @@ button:focus-visible,
   display: flex;
   flex-direction: column;
   block-size: 100dvh;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right)
-    env(safe-area-inset-bottom) env(safe-area-inset-left);
+  box-sizing: border-box;
+  padding: var(--meshwork-safe-top) var(--meshwork-safe-right)
+    var(--meshwork-safe-bottom) var(--meshwork-safe-left);
   overflow: hidden;
   overscroll-behavior: none;
   background: var(--meshwork-canvas);
@@ -357,6 +363,7 @@ button:focus-visible,
 
 .meshwork-play-bar {
   flex: none;
+  block-size: var(--meshwork-play-bar-height);
   gap: var(--meshwork-space-2);
   padding-inline: var(--meshwork-space-1);
   border-bottom: var(--meshwork-border-thin) solid var(--meshwork-line);
@@ -364,11 +371,12 @@ button:focus-visible,
 }
 
 .meshwork-play-bar > .q-btn {
-  min-inline-size: 2.75rem;
-  min-block-size: 2.75rem;
+  min-inline-size: var(--meshwork-play-bar-height);
+  block-size: 100%;
 }
 
 .meshwork-board--immersive {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -376,8 +384,33 @@ button:focus-visible,
   min-block-size: 0;
 }
 
-.meshwork-board--immersive > .scene-status,
-.meshwork-immersive > .meshwork-status {
+.meshwork-board--immersive > .scene-status {
+  flex: 0 0
+    calc(var(--meshwork-play-header-height) - var(--meshwork-play-bar-height));
+  box-sizing: border-box;
+  margin: 0;
+  padding: 2px var(--meshwork-space-3);
+  overflow: hidden;
+  font-size: 0.875rem;
+  line-height: 1.25;
+}
+
+.meshwork-session-feedback {
+  display: contents;
+}
+
+/* Announcements stay visible without moving the board or its hit targets. */
+.meshwork-immersive > .meshwork-session-feedback {
+  position: absolute;
+  inset: calc(var(--meshwork-safe-top) + var(--meshwork-play-header-height))
+    var(--meshwork-safe-right) auto var(--meshwork-safe-left);
+  z-index: 2;
+  display: grid;
+  justify-items: end;
+  pointer-events: none;
+}
+
+.meshwork-immersive .meshwork-session-feedback > p {
   flex: none;
   max-block-size: min(4.5rem, 15dvh);
   margin: 0;
@@ -388,9 +421,17 @@ button:focus-visible,
 }
 
 .meshwork-board--immersive > .row {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
   max-block-size: 24dvh;
   margin: 0;
   overflow: auto;
+  pointer-events: none;
+}
+
+.meshwork-board--immersive > .row > .q-btn {
+  pointer-events: auto;
 }
 
 .meshwork-visually-hidden {

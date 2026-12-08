@@ -7,6 +7,7 @@ import SessionSettingsDialog from "../settings/SessionSettingsDialog.vue";
 import SceneBoard from "./SceneBoard.vue";
 import TouchOverlay from "./TouchOverlay.vue";
 import { useGameSession, type SessionTarget } from "./useGameSession";
+import { PLAY_HEADER_HEIGHT } from "./stage-geometry";
 import { useImmersivePlay } from "./useImmersivePlay";
 
 const props = defineProps<{ target: SessionTarget }>();
@@ -76,6 +77,9 @@ const { immersive, toggleImmersive } = useImmersivePlay(
   () => !replay && session.value !== null && scene.value !== null,
   () => coarsePointer.value || touchVisible.value
 );
+const immersiveStyle = {
+  "--meshwork-play-header-height": `${PLAY_HEADER_HEIGHT}px`
+};
 const backLink = props.target.kind === "application" ? "/" : "/records";
 const backLabel =
   props.target.kind === "application" ? "nav.apps" : "nav.records";
@@ -163,6 +167,7 @@ const actionGroups = computed<{ label: string; actions: SessionAction[] }[]>(
           ? 'meshwork-immersive meshwork-touch-surface'
           : 'meshwork-page'
       "
+      :style="immersive ? immersiveStyle : undefined"
     >
       <nav
         v-if="immersive"
@@ -235,18 +240,26 @@ const actionGroups = computed<{ label: string; actions: SessionAction[] }[]>(
         </header>
       </template>
 
-      <p v-if="loading || opening" class="meshwork-loading" role="status">{{
-        t("game.loading")
-      }}</p>
-      <p
-        v-if="error !== null"
-        class="meshwork-status meshwork-status--error"
-        role="alert"
-        >{{ error }}</p
-      >
-      <p v-if="notice !== null" class="meshwork-status" role="status">{{
-        notice
-      }}</p>
+      <div class="meshwork-session-feedback">
+        <p v-if="loading || opening" class="meshwork-loading" role="status">{{
+          t("game.loading")
+        }}</p>
+        <p
+          v-if="error !== null"
+          class="meshwork-status meshwork-status--error"
+          role="alert"
+          >{{ error }}</p
+        >
+        <p v-if="notice !== null" class="meshwork-status" role="status">{{
+          notice
+        }}</p>
+        <p
+          v-if="immersive && motionNeeded && motionStatus !== null"
+          class="meshwork-status"
+          role="status"
+          >{{ motionStatus }}</p
+        >
+      </div>
 
       <template v-if="scene && session">
         <SceneBoard
@@ -312,7 +325,7 @@ const actionGroups = computed<{ label: string; actions: SessionAction[] }[]>(
             </div>
           </template>
           <p
-            v-if="motionNeeded && motionStatus !== null"
+            v-if="!immersive && motionNeeded && motionStatus !== null"
             class="meshwork-status"
             role="status"
             >{{ motionStatus }}</p

@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, useId, watch } from "vue";
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  useId,
+  watch
+} from "vue";
 import { useI18n } from "vue-i18n";
 import { MAX_LABEL_LENGTH } from "../../../input/profile";
 import {
@@ -12,6 +20,11 @@ import {
 import type { ImageRef, Scene } from "../../../runtime/platform";
 import SceneGrid from "../../play/SceneGrid.vue";
 import {
+  liveStageOrientation,
+  playStageAspect,
+  type PlayViewport
+} from "../../play/stage-geometry";
+import {
   addTouchControl,
   fitTouchRect,
   readLabel,
@@ -21,7 +34,7 @@ import {
 } from "../input-editing";
 
 /**
- * Edits the on-screen controls on a stage shaped like the device screen. The
+ * Edits the on-screen controls on a scaled version of the immersive play area. The
  * preview uses the discovery session's first scene, so it never starts the
  * application a second time, and both orientations are laid out separately.
  */
@@ -52,25 +65,47 @@ const orientationOptions = computed(() =>
   }))
 );
 
-/** The device screen, used for the default layout and the preview's shape. */
-const screenSize = (() => {
-  if (typeof window === "undefined") return { width: 1, height: 1 };
-  return {
-    width: Math.max(1, window.screen.width),
-    height: Math.max(1, window.screen.height)
-  };
-})();
-const orientation = ref<TouchOrientation>(
-  screenSize.width > screenSize.height ? "landscape" : "portrait"
-);
-const aspect = computed(() => {
-  const short = Math.min(screenSize.width, screenSize.height);
-  const long = Math.max(screenSize.width, screenSize.height);
-  return orientation.value === "portrait" ? short / long : long / short;
+const viewport = shallowRef<PlayViewport>();
+const chosen = ref<TouchOrientation>();
+const orientation = computed<TouchOrientation>({
+  get: () =>
+    chosen.value ??
+    (viewport.value ? liveStageOrientation(viewport.value) : "portrait"),
+  set: value => {
+    chosen.value = value;
+  }
 });
 const stageStyle = computed(() => ({
-  "--touch-aspect": String(aspect.value)
+  "--touch-aspect": viewport.value
+    ? playStageAspect(viewport.value, orientation.value)
+    : 1
 }));
+
+function measureViewport(): void {
+  const style = getComputedStyle(document.documentElement);
+  const inset = (edge: string) =>
+    parseFloat(style.getPropertyValue(`--meshwork-safe-${edge}`)) || 0;
+  viewport.value = {
+    width: window.innerWidth,
+    height: window.innerHeight,
+    insetX: inset("left") + inset("right"),
+    insetY: inset("top") + inset("bottom")
+  };
+}
+
+const page = new AbortController();
+onMounted(() => {
+  measureViewport();
+  const { signal } = page;
+  window.addEventListener("resize", measureViewport, { signal });
+  window.visualViewport?.addEventListener("resize", measureViewport, {
+    signal
+  });
+  window
+    .matchMedia("(orientation: landscape)")
+    .addEventListener("change", measureViewport, { signal });
+});
+onBeforeUnmount(() => page.abort());
 
 const overlay = ref<HTMLElement | null>(null);
 const selected = ref<string | null>(null);
