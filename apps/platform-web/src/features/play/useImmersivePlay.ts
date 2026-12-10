@@ -1,5 +1,8 @@
 import { computed, ref, watch } from "vue";
 
+/** Events that carry the user activation native fullscreen needs. */
+const GESTURES = ["pointerup", "keydown"] as const;
+
 /** CSS provides the immersive viewport even on browsers without native fullscreen. */
 export function useImmersivePlay(
   live: () => boolean,
@@ -16,32 +19,46 @@ export function useImmersivePlay(
       root.classList.add("meshwork-play-locked");
       onCleanup(() => root.classList.remove("meshwork-play-locked"));
 
-      // Native fullscreen needs a user gesture. Use the document so Quasar's
-      // portaled menu and settings dialog remain inside the fullscreen element.
-      if (
-        choice.value !== true ||
-        !root.requestFullscreen ||
-        document.fullscreenElement
-      )
-        return;
-      let closed = false;
+      // Use the document so Quasar's portaled menu and settings dialog remain
+      // inside the fullscreen element.
+      if (!root.requestFullscreen || document.fullscreenElement) return;
+      const controller = new AbortController();
+      const { signal } = controller;
+      const gestures = new AbortController();
       function exitNative(): void {
         if (document.fullscreenElement === root)
           void document.exitFullscreen().catch(() => undefined);
       }
-      function nativeChanged(): void {
-        if (!document.fullscreenElement) choice.value = false;
+      function enterNative(): void {
+        if (document.fullscreenElement) return;
+        void root.requestFullscreen().then(
+          () => {
+            gestures.abort();
+            if (signal.aborted) exitNative();
+          },
+          () => undefined // No activation yet, or not allowed here.
+        );
       }
-      document.addEventListener("fullscreenchange", nativeChanged);
-      void root.requestFullscreen().then(
+      document.addEventListener(
+        "fullscreenchange",
         () => {
-          if (closed) exitNative();
+          if (document.fullscreenElement) return;
+          // Leaving native fullscreen returns to the default and is not undone by the next touch.
+          gestures.abort();
+          choice.value = undefined;
         },
-        () => undefined
+        { signal }
       );
+      // Entered by default, there is no gesture yet: the first one inside the game provides it.
+      for (const type of GESTURES)
+        document.addEventListener(type, enterNative, {
+          capture: true,
+          signal: gestures.signal
+        });
+      if (choice.value === true) enterNative();
       onCleanup(() => {
-        closed = true;
-        document.removeEventListener("fullscreenchange", nativeChanged);
+        controller.abort();
+        gestures.abort();
         exitNative();
       });
     },
