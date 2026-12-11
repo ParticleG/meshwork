@@ -241,6 +241,7 @@ interface CacheStub {
 
 interface WorkerEventStub {
   readonly request: Request;
+  readonly data?: unknown;
   waitUntil?(promise: Promise<unknown>): void;
   respondWith?(response: Promise<ShellResponseStub>): void;
 }
@@ -250,6 +251,8 @@ interface WorkerHarness {
   readonly entries: Map<string, ShellResponseStub>;
   install(): Promise<void>;
   offline(): void;
+  message(data: unknown): Promise<void>;
+  skipWaitingCalls(): number;
   respond(request: Request): Promise<ShellResponseStub> | undefined;
 }
 
@@ -297,6 +300,7 @@ async function createWorkerHarness(
     }
   };
   const listeners = new Map<string, (event: WorkerEventStub) => void>();
+  let skipWaitingCalls = 0;
   const selfStub = {
     location: { origin: WORKER_ORIGIN },
     addEventListener(
@@ -305,7 +309,10 @@ async function createWorkerHarness(
     ): void {
       listeners.set(type, listener);
     },
-    clients: { claim: async () => undefined }
+    clients: { claim: async () => undefined },
+    async skipWaiting() {
+      skipWaitingCalls++;
+    }
   };
   const fetchStub = async (
     input: string | Request
@@ -349,6 +356,18 @@ async function createWorkerHarness(
     offline() {
       resources.clear();
     },
+    async message(data) {
+      let pending: Promise<unknown> | undefined;
+      listener("message")({
+        data,
+        request: new Request(`${WORKER_ORIGIN}/`),
+        waitUntil(promise) {
+          pending = promise;
+        }
+      });
+      await pending;
+    },
+    skipWaitingCalls: () => skipWaitingCalls,
     respond(request) {
       let response: Promise<ShellResponseStub> | undefined;
       listener("fetch")({
@@ -383,6 +402,19 @@ describe("offline worker shell cache behavior", () => {
       true
     );
     expect(worker.entries.has(`${worker.origin}/favicon.ico`)).toBe(true);
+  });
+
+  test("a shell update waits until the page explicitly requests activation", async () => {
+    const worker = await createWorkerHarness(minifiedShell, [
+      "/icons/favicon-16x16.png",
+      "/favicon.ico"
+    ]);
+    await worker.install();
+    await worker.message({ type: "other" });
+    expect(worker.skipWaitingCalls()).toBe(0);
+
+    await worker.message({ type: "SKIP_WAITING" });
+    expect(worker.skipWaitingCalls()).toBe(1);
   });
 
   test("serves cached icons offline and still fails uncached requests", async () => {

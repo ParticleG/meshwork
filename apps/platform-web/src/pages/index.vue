@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { useOfflineUpdate } from "../platform/offline-update";
 
 const { t } = useI18n();
+const { state: updateState, apply: applyUpdate } = useOfflineUpdate();
 const navigation = [
   { label: "nav.apps", icon: "home", to: "/" },
   { label: "nav.library", icon: "inventory_2", to: "/library" },
@@ -48,6 +50,24 @@ const drawerOpen = ref(false);
           />
         </q-tabs>
       </q-toolbar>
+      <q-banner
+        v-if="updateState !== 'current'"
+        dense
+        inline-actions
+        class="bg-primary text-white"
+        role="status"
+      >
+        {{ t("update.available") }}
+        <template #action>
+          <q-btn
+            flat
+            no-caps
+            :label="t('update.reload')"
+            :loading="updateState === 'applying'"
+            @click="applyUpdate"
+          />
+        </template>
+      </q-banner>
     </q-header>
 
     <q-drawer

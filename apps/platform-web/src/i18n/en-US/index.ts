@@ -17,6 +17,10 @@ export default {
     none: "None",
     notFound: "Page not found"
   },
+  update: {
+    available: "Meshwork update ready. Save your game before reloading.",
+    reload: "Update and reload"
+  },
   catalog: {
     appsTitle: "Application library",
     appsDescription:

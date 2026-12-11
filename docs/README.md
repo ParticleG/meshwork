@@ -87,6 +87,8 @@ Guest modules use synchronous ES module evaluation. A call exchanges at most 1 M
 
 For static hosting, preserve the header split in [`production-server.ts`](../apps/platform-web/scripts/production-server.ts): only the guest worker script gets `'wasm-unsafe-eval'`; the document never gets `'unsafe-eval'`. Use a secure context (HTTPS or loopback) for service workers. Distribute the whole generated shell, including its matching `sw.js` and the VM chunks, for offline operation.
 
+Meshwork checks for web app updates at startup and when you return to it. When an update is ready, choose **Update and reload** in the header. Save any game in progress first. The update replaces the app shell, not your installed packages, records, settings, or input profiles. If upgrading from a version without this banner, reopen or reload the page once while online.
+
 For Vercel, use the repository root as the project root. [`vercel.ts`](../vercel.ts) builds the static SPA and uses the same document and guest worker policies as the local production server. Run `vercel deploy --environment=preview` against an existing Vercel project with a prior deployment: Vercel treats the first deployment to a new project as Production even if Preview is requested. No Vercel Functions or GitHub Pages changes are required.
 
 | Host capability | Application contract                                                                                                                                                                                                                                                                                                                                                                            |
