@@ -1,5 +1,9 @@
-import { onMounted, onUnmounted, ref } from "vue";
+import { onMounted, onUnmounted, ref, type InjectionKey } from "vue";
 import { registerOfflineWorker } from "../boot/offline";
+
+export const offlineUpdateKey: InjectionKey<
+  ReturnType<typeof useOfflineUpdate>
+> = Symbol("offlineUpdate");
 
 /** Offer a reload without interrupting a session, even if another tab applies the update. */
 export function useOfflineUpdate() {

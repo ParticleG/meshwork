@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { provide, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { useOfflineUpdate } from "../platform/offline-update";
+import { offlineUpdateKey, useOfflineUpdate } from "../platform/offline-update";
 
 const { t } = useI18n();
-const { state: updateState, apply: applyUpdate } = useOfflineUpdate();
+const offlineUpdate = useOfflineUpdate();
+provide(offlineUpdateKey, offlineUpdate);
+const { state: updateState, apply: applyUpdate } = offlineUpdate;
 const navigation = [
   { label: "nav.apps", icon: "home", to: "/" },
   { label: "nav.library", icon: "inventory_2", to: "/library" },
@@ -58,6 +60,7 @@ const drawerOpen = ref(false);
         role="status"
       >
         {{ t("update.available") }}
+        {{ t("update.saveFirst") }}
         <template #action>
           <q-btn
             flat

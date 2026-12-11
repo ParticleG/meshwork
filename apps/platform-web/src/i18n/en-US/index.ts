@@ -18,7 +18,8 @@ export default {
     notFound: "Page not found"
   },
   update: {
-    available: "Meshwork update ready. Save your game before reloading.",
+    available: "Meshwork update ready.",
+    saveFirst: "Save your game before reloading.",
     reload: "Update and reload"
   },
   catalog: {
@@ -90,6 +91,7 @@ export default {
     touchControls: "Touch controls",
     sessionNavigation: "Session navigation",
     sessionMenu: "Session menu",
+    sessionMenuWithUpdate: "Session menu — update available",
     enterImmersive: "Enter immersive mode",
     exitImmersive: "Exit immersive mode",
     recordActions: "Record actions",

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from "vue";
+import { computed, inject, ref, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
+import { offlineUpdateKey } from "../../platform/offline-update";
 import { settingsPath } from "../../router/platform-paths";
 import ReplayControls from "../records/ReplayControls.vue";
 import SessionSettingsDialog from "../settings/SessionSettingsDialog.vue";
@@ -12,6 +13,8 @@ import { useImmersivePlay } from "./useImmersivePlay";
 
 const props = defineProps<{ target: SessionTarget }>();
 const { t } = useI18n();
+const { state: updateState, apply: applyUpdate } = inject(offlineUpdateKey)!;
+const updatePending = computed(() => updateState.value !== "current");
 const origins = ref<string[]>([]);
 const userData = ref(false);
 const settingsOpen = ref(false);
@@ -194,9 +197,35 @@ const actionGroups = computed<{ label: string; actions: SessionAction[] }[]>(
           auto-close
           no-icon-animation
           dropdown-icon="more_vert"
-          :toggle-aria-label="t('game.sessionMenu')"
+          :toggle-aria-label="
+            t(updatePending ? 'game.sessionMenuWithUpdate' : 'game.sessionMenu')
+          "
         >
+          <template #label>
+            <q-badge
+              v-if="updatePending"
+              rounded
+              color="negative"
+              class="absolute-top-right q-mt-xs q-mr-xs"
+              aria-hidden="true"
+            />
+          </template>
           <q-list dense>
+            <template v-if="updatePending">
+              <q-item
+                clickable
+                :disable="saving || updateState === 'applying'"
+                @click="applyUpdate"
+              >
+                <q-item-section>
+                  <q-item-label>{{ t("update.reload") }}</q-item-label>
+                  <q-item-label caption>{{
+                    t("update.saveFirst")
+                  }}</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-separator />
+            </template>
             <template v-for="(group, index) in actionGroups" :key="group.label">
               <q-separator v-if="index" />
               <q-item
