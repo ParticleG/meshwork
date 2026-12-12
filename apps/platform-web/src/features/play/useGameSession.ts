@@ -71,6 +71,7 @@ export function useGameSession(
   const animating = ref(false);
   const failed = ref(false);
   const visible = ref(false);
+  const paused = ref(false);
   const playing = ref(false);
   const speed = ref<ReplaySpeed>(1);
   const error = ref<string | null>(null);
@@ -87,6 +88,7 @@ export function useGameSession(
 
   const input = useSessionInput({
     live,
+    paused,
     scene,
     elements,
     onError: message => {
@@ -116,7 +118,7 @@ export function useGameSession(
     Boolean(permissions.value?.network?.length || permissions.value?.userData)
   );
   const blocked = computed(
-    () => operating.value || failed.value || animating.value
+    () => paused.value || operating.value || failed.value || animating.value
   );
   const canStep = computed(
     () =>
@@ -273,7 +275,7 @@ export function useGameSession(
         if (disposed) return;
       }
       ready.value = true;
-      if (!needsConsent.value) await launch();
+      if (replay) await launch();
     } catch (cause) {
       if (!disposed)
         error.value =
@@ -283,9 +285,17 @@ export function useGameSession(
     }
   }
 
+  function setPaused(value: boolean): void {
+    const current = live.value;
+    if (!current) return;
+    current.clock.setPaused(value);
+    paused.value = value;
+    current.dispatcher.setPaused(value);
+  }
+
   function sendCell(x: number, y: number): void {
     const current = live.value;
-    if (current)
+    if (current && !paused.value)
       current.dispatcher.push({ type: "cell", x, y, at: current.clock.now() });
   }
 
@@ -296,7 +306,7 @@ export function useGameSession(
     error.value = null;
     notice.value = null;
     try {
-      // In order with the inputs sent before it.
+      // A paused save captures the last committed input, not a waiting wake.
       await current.dispatcher.run(() => current.session.save(kind));
       if (current === live.value)
         notice.value = t(kind === "save" ? "game.saved" : "game.replaySaved");
@@ -410,9 +420,9 @@ export function useGameSession(
   // A scene's wake arrives once active time reaches it. A newer scene replaces it, and a late
   // timer sends one tick, never a backlog.
   watch(
-    [live, scene, lastAt, visible, failed, staleWakes],
-    ([current, shown, from, active, broken], _, onCleanup) => {
-      if (!current || !shown || !active || broken) return;
+    [live, scene, lastAt, visible, paused, failed, staleWakes],
+    ([current, shown, from, active, stopped, broken], _, onCleanup) => {
+      if (!current || !shown || !active || stopped || broken) return;
       let timer: number | undefined;
       const wake = (): void => {
         const now = current.clock.now();
@@ -470,6 +480,8 @@ export function useGameSession(
     loading,
     ready,
     opening,
+    paused,
+    setPaused,
     blocked,
     operating,
     saving,

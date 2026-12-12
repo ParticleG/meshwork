@@ -29,8 +29,10 @@ export type DispatcherOptions<T extends DispatchInput> = {
 export type Dispatcher<T extends DispatchInput> = {
   /** Delivers or queues one input; `false` when it was dropped on arrival. */
   push(input: T): boolean;
-  /** Runs another session operation, such as saving, in FIFO order with inputs; its failure is only the caller's. */
+  /** Runs in FIFO order, except that a paused save reads the session before any pending inputs. */
   run<R>(operation: () => Promise<R>): Promise<R>;
+  /** Hold input delivery, including matched releases, until play resumes. */
+  setPaused(paused: boolean): void;
   /** Mirrors scene frame playback: arriving presses, cells and settings are dropped and queued inputs wait. */
   setAnimating(animating: boolean): void;
   /** Inputs waiting for delivery. */
@@ -49,7 +51,7 @@ type Job<T> =
     };
 
 /**
- * A strict FIFO in front of a session that runs one operation at a time. Presses, cells and settings
+ * A FIFO in front of a session that runs one operation at a time. Presses, cells and settings
  * arriving while frames play (or after a failure) are dropped; a release is delivered exactly when
  * its press was, even past the queue bound or after an animation; waiting ticks coalesce into one.
  */
@@ -61,6 +63,7 @@ export function createDispatcher<T extends DispatchInput>(
   const pressed = new Set<string>();
   let busy = false;
   let animating = false;
+  let paused = false;
   let closed = false;
   let failure: { error: unknown } | undefined;
 
@@ -79,9 +82,15 @@ export function createDispatcher<T extends DispatchInput>(
 
   function pump(): void {
     while (!busy && !closed && !failure) {
-      const job = jobs[0];
+      // A paused animation cannot drain its inputs. Save the committed state
+      // without applying a queued tick or losing the release behind it.
+      const index = paused
+        ? jobs.findIndex(job => job.kind === "operation")
+        : 0;
+      const job = jobs[index];
       if (!job || (job.kind === "input" && animating)) return;
-      jobs.shift();
+      if (index === 0) jobs.shift();
+      else jobs.splice(index, 1);
       if (job.kind === "operation") {
         busy = true;
         void job.start().then(() => {
@@ -128,6 +137,7 @@ export function createDispatcher<T extends DispatchInput>(
         )
           return false;
       } else if (
+        paused ||
         waiting(() => true) >= MAX_QUEUED_INPUTS ||
         (value.type === "tick"
           ? waiting(item => item.type === "tick") > 0
@@ -157,6 +167,10 @@ export function createDispatcher<T extends DispatchInput>(
         pump();
       }
       return promise;
+    },
+    setPaused(value) {
+      paused = value;
+      pump();
     },
     setAnimating(value) {
       animating = value;

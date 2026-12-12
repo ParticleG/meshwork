@@ -107,6 +107,37 @@ describe("input dispatcher", () => {
     expect(delivered.at(-1)).toEqual(press("right", 8));
   });
 
+  test("a paused game can save without advancing a queued wake or losing a release", async () => {
+    const { dispatcher, delivered, settle, until } = harness();
+    dispatcher.push(press("drop", 10));
+    await settle(true);
+    dispatcher.push(tick(20));
+    dispatcher.setPaused(true);
+    expect(dispatcher.push(release("drop", 21))).toBe(true);
+    expect(dispatcher.push(press("left", 21))).toBe(false);
+    const saved = await dispatcher.run(async () => delivered.slice());
+    expect(saved).toEqual([press("drop", 10)]);
+    dispatcher.setAnimating(false);
+    expect(delivered).toEqual(saved);
+    dispatcher.setPaused(false);
+    await until(2);
+    expect(delivered.at(-1)).toEqual(tick(20));
+    await settle();
+    expect(delivered.at(-1)).toEqual(release("drop", 21));
+  });
+
+  test("resuming does not skip the rest of a paused animation", async () => {
+    const { dispatcher, delivered, settle } = harness();
+    dispatcher.push(cell(10));
+    dispatcher.push(tick(15));
+    dispatcher.setPaused(true);
+    await settle(true);
+    dispatcher.setPaused(false);
+    expect(delivered).toEqual([cell(10)]);
+    dispatcher.setAnimating(false);
+    expect(delivered).toEqual([cell(10), tick(15)]);
+  });
+
   test("inputs accepted before frames started wait for the animation instead of dropping", async () => {
     const { dispatcher, delivered, settle } = harness();
     dispatcher.push(press("drop", 1));

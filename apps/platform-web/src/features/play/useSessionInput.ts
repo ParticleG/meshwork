@@ -66,11 +66,14 @@ const NO_DEVICES: Readonly<BoundDevices> = Object.freeze({
  */
 export function useSessionInput(options: {
   live: Readonly<ShallowRef<LiveSession | null>>;
+  paused: Readonly<Ref<boolean>>;
   scene: Readonly<ShallowRef<Scene | null>>;
   elements: SessionElements;
   onError: (message: string) => void;
 }) {
-  const { live, scene, elements, onError } = options;
+  const { live, paused, scene, elements, onError } = options;
+  // Detach every device on pause without discarding the profile or toggled layers.
+  const active = computed(() => (paused.value ? null : live.value));
   const { t } = useI18n();
   const profile = shallowRef<InputProfile | null>(null);
   /** On-screen touch controls currently held, for their pressed look. */
@@ -99,7 +102,6 @@ export function useSessionInput(options: {
   });
   const touchVisible = computed(
     () =>
-      live.value !== null &&
       profile.value !== null &&
       touchOverlayVisible(profile.value, coarsePointer.value)
   );
@@ -156,6 +158,10 @@ export function useSessionInput(options: {
     for (const action of state.holds.releaseAll())
       state.live.dispatcher.push({ type: "release", id: action, at });
   }
+
+  watch(paused, stopped => {
+    if (stopped) leave();
+  });
 
   function pressAction(action: string, holder: string): void {
     if (state) send("press", action, holder, state.live.clock.now());
@@ -238,7 +244,7 @@ export function useSessionInput(options: {
   );
 
   // Keys, while focus is inside the session root.
-  watch([elements.root, live], ([root, session], _, onCleanup) => {
+  watch([elements.root, active], ([root, session], _, onCleanup) => {
     const settings = profile.value?.settings;
     if (!root || !session || !settings) return;
     onCleanup(
@@ -256,7 +262,7 @@ export function useSessionInput(options: {
   watch(
     [
       elements.board,
-      live,
+      active,
       () => profile.value?.settings,
       () => devices.value.mouse,
       () => devices.value.gestures
@@ -283,7 +289,7 @@ export function useSessionInput(options: {
   watch(
     [
       elements.overlay,
-      live,
+      active,
       () => profile.value?.touch,
       () => profile.value?.settings
     ],
@@ -304,7 +310,7 @@ export function useSessionInput(options: {
   // Gamepads, only while the board has focus in a focused, visible window.
   watch(
     [
-      live,
+      active,
       () => rootFocused.value && windowActive.value && devices.value.gamepad,
       () => profile.value?.settings
     ],
@@ -325,7 +331,7 @@ export function useSessionInput(options: {
   // Tilt and shake, only once the user granted motion access.
   watch(
     [
-      live,
+      active,
       () => motion.value === "granted" && devices.value.tilt,
       () => motion.value === "granted" && devices.value.shake,
       () => profile.value?.settings

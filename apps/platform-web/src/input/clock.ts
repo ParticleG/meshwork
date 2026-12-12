@@ -8,12 +8,14 @@ export type VisibilityDocument = {
 export type ActiveClock = {
   /** Integer milliseconds of active session time; never decreases. */
   now(): number;
+  /** Manual pause is independent of page visibility. */
+  setPaused(paused: boolean): void;
   /** Stops observing visibility and freezes the clock. */
   dispose(): void;
 };
 
 /**
- * Session time that only advances while the document is visible, starting at `start` (0 for a new
+ * Session time that advances while visible and unpaused, starting at `start` (0 for a new
  * game, the record's last `at` when resuming).
  */
 export function createActiveClock(
@@ -23,9 +25,10 @@ export function createActiveClock(
 ): ActiveClock {
   if (!Number.isSafeInteger(start) || start < 0)
     throw new RangeError("Clock start must be a non-negative safe integer");
-  /** Visible milliseconds before the current visible stretch. */
+  let paused = false;
+  let disposed = false;
   let elapsed = 0;
-  /** When the current visible stretch began, or null while hidden. */
+  /** When the current active stretch began, or null while stopped. */
   let since: number | null = null;
   let last = start;
   function pause(): void {
@@ -34,7 +37,8 @@ export function createActiveClock(
     since = null;
   }
   function observe(): void {
-    if (doc.visibilityState === "visible") since ??= time();
+    if (!disposed && !paused && doc.visibilityState === "visible")
+      since ??= time();
     else pause();
   }
   observe();
@@ -48,7 +52,12 @@ export function createActiveClock(
       );
       return last;
     },
+    setPaused(value) {
+      paused = value;
+      observe();
+    },
     dispose() {
+      disposed = true;
       pause();
       doc.removeEventListener("visibilitychange", observe);
     }

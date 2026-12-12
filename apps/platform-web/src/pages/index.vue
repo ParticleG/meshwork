@@ -398,6 +398,23 @@ button:focus-visible,
   block-size: 100%;
 }
 
+.meshwork-play-prompt {
+  min-block-size: 40dvh;
+  background: var(--meshwork-surface-strong);
+}
+
+.meshwork-immersive > .meshwork-play-prompt,
+.meshwork-immersive > .meshwork-play-area {
+  display: flex;
+  flex: 1;
+  min-block-size: 0;
+}
+
+.meshwork-pause-overlay {
+  z-index: 2;
+  background: color-mix(in srgb, var(--meshwork-canvas) 86%, transparent);
+}
+
 .meshwork-board--immersive {
   position: relative;
   display: flex;

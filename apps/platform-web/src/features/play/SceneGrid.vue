@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type { Control } from "../../input/types";
-import type { Cell, ImageRef, Scene } from "../../runtime/platform";
+import type { ImageRef, Scene } from "../../runtime/platform";
 import { neighborCell } from "./scene-controls";
 import { boardArea, drawCells, sceneAnimates } from "./scene-presentation";
 
@@ -10,6 +10,7 @@ const props = defineProps<{
   scene: Scene;
   resolveAsset: (image: ImageRef) => string | undefined;
   interactive?: boolean;
+  paused?: boolean;
   blocked?: boolean;
   isBound?: (control: Control) => boolean;
   touchSurface?: boolean;
@@ -23,11 +24,15 @@ const grid = shallowRef<HTMLDivElement | null>(null);
 const area = computed(() => boardArea(props.scene));
 const activeCell = ref(0);
 const tabCell = computed(() => Math.min(activeCell.value, area.value - 1));
-const frameCells = shallowRef<Cell[] | null>(null);
-const motionMs = ref(120);
+const frameIndex = ref(0);
+const frame = computed(() =>
+  sceneAnimates(props.scene)
+    ? props.scene.frames?.[frameIndex.value]
+    : undefined
+);
 const drawn = computed<ReturnType<typeof drawCells>>(previous =>
   drawCells(
-    frameCells.value ?? props.scene.cells,
+    frame.value?.cells ?? props.scene.cells,
     props.scene.width,
     props.scene.height,
     props.resolveAsset,
@@ -37,26 +42,42 @@ const drawn = computed<ReturnType<typeof drawCells>>(previous =>
 
 watch(
   () => props.scene,
-  (scene, _, onCleanup) => {
-    const frames = sceneAnimates(scene) ? scene.frames : undefined;
-    let timer: number | undefined;
-    function showFrame(index: number): void {
-      const frame = frames?.[index];
-      if (!frame) {
-        frameCells.value = null;
-        motionMs.value = 120;
-        emit("animating", false);
-        return;
-      }
-      frameCells.value = frame.cells;
-      motionMs.value = frame.duration;
-      timer = window.setTimeout(() => showFrame(index + 1), frame.duration);
+  () => {
+    frameIndex.value = 0;
+  }
+);
+
+let remaining = 0;
+watch(
+  [frame, () => props.paused],
+  ([current, paused], [previous], onCleanup) => {
+    if (current !== previous) {
+      remaining = current?.duration ?? 0;
+      emit("animating", !!current);
     }
-    if (frames) emit("animating", true);
-    showFrame(0);
-    onCleanup(() => window.clearTimeout(timer));
+    if (!current || paused) return;
+    const started = performance.now();
+    const timer = window.setTimeout(() => frameIndex.value++, remaining);
+    onCleanup(() => {
+      window.clearTimeout(timer);
+      remaining = Math.max(0, remaining - (performance.now() - started));
+    });
   },
   { immediate: true }
+);
+
+// Freeze both CSS transitions and entry animations between frame boundaries.
+watch(
+  () => props.paused,
+  (paused, _, onCleanup) => {
+    if (!paused || !grid.value) return;
+    const animations = grid.value.getAnimations({ subtree: true });
+    for (const animation of animations) animation.pause();
+    onCleanup(() => {
+      for (const animation of animations) animation.play();
+    });
+  },
+  { flush: "post" }
 );
 
 function cellLabel(index: number): string {
@@ -130,7 +151,7 @@ defineExpose({ grid, focusActiveCell });
     :style="{
       '--columns': scene.width,
       '--rows': scene.height,
-      '--motion': `${motionMs}ms`
+      '--motion': `${frame?.duration ?? 120}ms`
     }"
     @keydown="keydown"
   >

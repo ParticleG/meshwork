@@ -16,6 +16,7 @@ import SceneGrid from "./SceneGrid.vue";
 const props = defineProps<{
   scene: Scene;
   interactive: boolean;
+  paused: boolean;
   blocked: boolean;
   resolveAsset: (image: ImageRef) => string | undefined;
   /** The binding shown on each action's button, by action id. */
@@ -44,10 +45,12 @@ const root = shallowRef<HTMLElement | null>(null);
 const board = useTemplateRef<InstanceType<typeof SceneGrid>>("board");
 const grid = computed(() => board.value?.grid ?? null);
 
-// Switching layouts removes the focused menu or toolbar button, not the board.
+// Restore keyboard and gamepad input after the overlay or toolbar loses focus.
 watch(
-  () => props.immersive,
-  () => board.value?.focusActiveCell(),
+  [() => props.immersive, () => props.paused],
+  () => {
+    if (!props.paused) board.value?.focusActiveCell();
+  },
   { flush: "post" }
 );
 
@@ -97,6 +100,7 @@ defineExpose({ root, grid });
 <template>
   <section
     ref="root"
+    :inert="paused"
     class="meshwork-stack"
     :class="{ 'meshwork-board--immersive': immersive }"
   >
@@ -116,6 +120,7 @@ defineExpose({ root, grid });
         ref="board"
         :scene="scene"
         :interactive="interactive"
+        :paused="paused"
         :blocked="blocked"
         :resolve-asset="resolveAsset"
         :is-bound="isBound"

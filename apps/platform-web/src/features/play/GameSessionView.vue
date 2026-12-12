@@ -36,6 +36,8 @@ const {
   loading,
   ready,
   opening,
+  paused,
+  setPaused,
   blocked,
   operating,
   saving,
@@ -76,14 +78,25 @@ const {
   board: computed(() => boardView.value?.grid ?? null),
   overlay: computed(() => overlayView.value?.container ?? null)
 });
-const { immersive, toggleImmersive } = useImmersivePlay(
-  () => !replay && session.value !== null && scene.value !== null,
-  () => coarsePointer.value || touchVisible.value
-);
+const backLink = props.target.kind === "application" ? "/" : "/records";
+const { immersive, toggleImmersive, fullscreen, startPlay, toggleFullscreen } =
+  useImmersivePlay(
+    () => !replay && ready.value && (!needsConsent.value || !!session.value),
+    () => coarsePointer.value || touchVisible.value,
+    backLink
+  );
+const launchLabel =
+  props.target.kind === "save" ? "records.resume" : "common.play";
+
+function play(): void {
+  // Use the button's activation before opening the asynchronous session.
+  startPlay();
+  void launch(origins.value, userData.value);
+}
+
 const immersiveStyle = {
   "--meshwork-play-header-height": `${PLAY_HEADER_HEIGHT}px`
 };
-const backLink = props.target.kind === "application" ? "/" : "/records";
 const backLabel =
   props.target.kind === "application" ? "nav.apps" : "nav.records";
 const settingsLink = computed(() =>
@@ -120,7 +133,8 @@ const actionGroups = computed<{ label: string; actions: SessionAction[] }[]>(
       {
         label: "game.settings",
         icon: "tune",
-        disabled: !graph.value || !settings.value || failed.value,
+        disabled:
+          !graph.value || !settings.value || failed.value || paused.value,
         run: () => {
           settingsOpen.value = true;
         }
@@ -138,9 +152,17 @@ const actionGroups = computed<{ label: string; actions: SessionAction[] }[]>(
         loading: motion.value === "pending",
         run: enableMotion
       });
+    if (document.fullscreenEnabled)
+      settingsActions.push({
+        label: fullscreen.value
+          ? "game.exitFullscreen"
+          : "game.enterFullscreen",
+        icon: fullscreen.value ? "fullscreen_exit" : "fullscreen",
+        run: toggleFullscreen
+      });
     settingsActions.push({
       label: immersive.value ? "game.exitImmersive" : "game.enterImmersive",
-      icon: immersive.value ? "fullscreen_exit" : "fullscreen",
+      icon: immersive.value ? "close_fullscreen" : "open_in_full",
       run: toggleImmersive
     });
     const cannotSave = saving.value || failed.value;
@@ -173,25 +195,42 @@ const actionGroups = computed<{ label: string; actions: SessionAction[] }[]>(
       :style="immersive ? immersiveStyle : undefined"
     >
       <nav
-        v-if="immersive"
-        class="row items-center no-wrap meshwork-play-bar"
+        class="row items-center no-wrap"
+        :class="{ 'meshwork-play-bar': immersive }"
         :aria-label="t('game.sessionNavigation')"
       >
         <q-btn
           flat
-          round
-          dense
+          no-caps
+          :round="immersive"
+          :dense="immersive"
+          :color="immersive ? undefined : 'primary'"
           icon="arrow_back"
+          :label="immersive ? undefined : t(backLabel)"
           :aria-label="t(backLabel)"
           :to="backLink"
         />
         <h1
+          v-if="immersive"
           id="session-title"
           class="col ellipsis text-subtitle1 text-weight-bold q-ma-none"
           :title="title"
           >{{ title }}</h1
         >
+        <q-space v-else />
+        <q-btn
+          v-if="!replay && session && !paused && !failed"
+          flat
+          no-caps
+          :round="immersive"
+          :dense="immersive"
+          icon="pause"
+          :label="immersive ? undefined : t('game.pause')"
+          :aria-label="t('game.pause')"
+          @click="setPaused(true)"
+        />
         <q-btn-dropdown
+          v-if="immersive && (session || updatePending)"
           flat
           dense
           auto-close
@@ -226,7 +265,10 @@ const actionGroups = computed<{ label: string; actions: SessionAction[] }[]>(
               </q-item>
               <q-separator />
             </template>
-            <template v-for="(group, index) in actionGroups" :key="group.label">
+            <template
+              v-for="(group, index) in session ? actionGroups : []"
+              :key="group.label"
+            >
               <q-separator v-if="index" />
               <q-item
                 v-for="action in group.actions"
@@ -242,32 +284,20 @@ const actionGroups = computed<{ label: string; actions: SessionAction[] }[]>(
           </q-list>
         </q-btn-dropdown>
       </nav>
-      <template v-else>
-        <nav :aria-label="t('game.sessionNavigation')">
-          <q-btn
-            flat
-            color="primary"
-            no-caps
-            icon="arrow_back"
-            :to="backLink"
-            :label="t(backLabel)"
-          />
-        </nav>
-        <header>
-          <p v-if="replay" class="q-mb-xs meshwork-muted">{{
-            t("replay.title")
-          }}</p>
-          <h1 id="session-title" class="text-h3 q-my-none meshwork-wrap">{{
-            title
-          }}</h1>
-          <p v-if="coordinate" class="meshwork-muted q-mb-none">
-            <code>{{ coordinate.id }}</code> · {{ coordinate.version }}
-            <span v-if="seed !== undefined">
-              · {{ t("game.seed", { seed }) }}</span
-            >
-          </p>
-        </header>
-      </template>
+      <header v-if="!immersive">
+        <p v-if="replay" class="q-mb-xs meshwork-muted">{{
+          t("replay.title")
+        }}</p>
+        <h1 id="session-title" class="text-h3 q-my-none meshwork-wrap">{{
+          title
+        }}</h1>
+        <p v-if="coordinate" class="meshwork-muted q-mb-none">
+          <code>{{ coordinate.id }}</code> · {{ coordinate.version }}
+          <span v-if="seed !== undefined">
+            · {{ t("game.seed", { seed }) }}</span
+          >
+        </p>
+      </header>
 
       <div class="meshwork-session-feedback">
         <p v-if="loading || opening" class="meshwork-loading" role="status">{{
@@ -291,31 +321,53 @@ const actionGroups = computed<{ label: string; actions: SessionAction[] }[]>(
       </div>
 
       <template v-if="scene && session">
-        <SceneBoard
-          ref="board"
-          :scene="scene"
-          :interactive="!replay"
-          :blocked="blocked"
-          :resolve-asset="resolveAsset"
-          :hints="hints"
-          :is-bound="consume"
-          :touch-surface="touchSurface"
-          :immersive="immersive"
-          :touch-controls="touchVisible"
-          @cell="sendCell"
-          @press="pressAction"
-          @release="releaseAction"
-          @activate="activateAction"
-          @animating="setAnimating"
-        >
-          <TouchOverlay
-            v-if="touchVisible && profile"
-            ref="overlay"
-            :controls="profile.touch"
-            :pressed="touchPressed"
-            @activate="activateTouch"
-          />
-        </SceneBoard>
+        <div class="relative-position meshwork-play-area">
+          <SceneBoard
+            ref="board"
+            :scene="scene"
+            :interactive="!replay"
+            :paused="paused"
+            :blocked="blocked"
+            :resolve-asset="resolveAsset"
+            :hints="hints"
+            :is-bound="consume"
+            :touch-surface="touchSurface"
+            :immersive="immersive"
+            :touch-controls="touchVisible"
+            @cell="sendCell"
+            @press="pressAction"
+            @release="releaseAction"
+            @activate="activateAction"
+            @animating="setAnimating"
+          >
+            <TouchOverlay
+              v-if="touchVisible && profile"
+              ref="overlay"
+              :controls="profile.touch"
+              :pressed="touchPressed"
+              @activate="activateTouch"
+            />
+          </SceneBoard>
+          <div
+            v-if="paused"
+            class="absolute-full column items-center justify-center meshwork-pause-overlay"
+          >
+            <strong role="status" class="text-h6 q-mb-md">{{
+              t("game.paused")
+            }}</strong>
+            <q-btn
+              autofocus
+              unelevated
+              no-caps
+              rounded
+              size="lg"
+              color="primary"
+              icon="play_arrow"
+              :label="t('game.resume')"
+              @click="setPaused(false)"
+            />
+          </div>
+        </div>
         <ReplayControls
           v-if="replay"
           v-model:speed="speed"
@@ -369,6 +421,22 @@ const actionGroups = computed<{ label: string; actions: SessionAction[] }[]>(
           />
         </template>
       </template>
+      <div
+        v-else-if="!replay && ready && !needsConsent"
+        class="flex flex-center meshwork-play-prompt"
+      >
+        <q-btn
+          unelevated
+          no-caps
+          rounded
+          size="lg"
+          color="primary"
+          icon="play_arrow"
+          :loading="opening"
+          :label="t(launchLabel)"
+          @click="play"
+        />
+      </div>
       <q-card
         v-else-if="!loading && !opening && ready && permissions && needsConsent"
         flat
@@ -399,10 +467,8 @@ const actionGroups = computed<{ label: string; actions: SessionAction[] }[]>(
           <q-btn
             color="primary"
             no-caps
-            :label="
-              t(target.kind === 'save' ? 'records.resume' : 'common.play')
-            "
-            @click="launch(origins, userData)"
+            :label="t(launchLabel)"
+            @click="play"
           />
         </q-card-actions>
       </q-card>

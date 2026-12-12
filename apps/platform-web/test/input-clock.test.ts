@@ -47,6 +47,27 @@ describe("active session clock", () => {
     expect(clock.now()).toBe(151);
   });
 
+  test("manual pause and visibility must both allow time to advance", () => {
+    const { page, source, clock } = setup(500);
+    source.now += 36;
+    clock.setPaused(true);
+    page.show(false);
+    source.now += 100;
+    page.show(true);
+    source.now += 200;
+    expect(clock.now()).toBe(536);
+    page.show(false);
+    clock.setPaused(false);
+    source.now += 300;
+    page.show(true);
+    source.now += 4;
+    expect(clock.now()).toBe(540);
+    clock.dispose();
+    clock.setPaused(false);
+    source.now += 50;
+    expect(clock.now()).toBe(540);
+  });
+
   test("a clock created while hidden waits for the document to become visible", () => {
     const { page, source, clock } = setup(40, false);
     source.now += 1000;
