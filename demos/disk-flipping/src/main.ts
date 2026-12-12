@@ -13,19 +13,30 @@ import {
 } from "@meshwork/rules-disk-flipping";
 import {
   createBoardApplication,
-  type BoardCell
+  type BoardCell,
+  type BoardSettings
 } from "@meshwork/template-board-controls";
+import { get } from "meshwork:settings";
 
 type Scenario = "opening" | "forced-pass";
+/** Digest of each disk face's image setting; null draws the palette color. */
+type DiskFaces = {
+  readonly dark: string | null;
+  readonly light: string | null;
+};
 type DiskGame = {
   readonly scenario: Scenario;
   readonly position: DiskFlippingState;
   readonly flipped: readonly DiskFlippingCoordinate[];
   readonly passed: DiskFlippingPlayer | null;
+  readonly faces: DiskFaces;
 };
 
 const SIZE = DISK_FLIPPING_BOARD_SIZE;
 const PLAYER_NAMES = { dark: "Dark", light: "Light" };
+/** Image references name this package's own settings. */
+const PACKAGE_ID = "@meshwork/game-disk-flipping";
+const FACE_SETTINGS = { dark: "darkDisk", light: "lightDisk" } as const;
 const practice = createDiskFlippingPosition(
   assets.passPractice.rows.map(row =>
     Array.from(row, (code): DiskFlippingCell => {
@@ -38,13 +49,31 @@ const practice = createDiskFlippingPosition(
   "dark"
 );
 
-function startScenario(scenario: Scenario): DiskGame {
+/** Image settings arrive as `{ sha256, mediaType, width, height }` or null. */
+function imageDigest(value: unknown): string | null {
+  return typeof value === "object" &&
+    value !== null &&
+    "sha256" in value &&
+    typeof value.sha256 === "string"
+    ? value.sha256
+    : null;
+}
+
+function readFaces(settings: BoardSettings): DiskFaces {
+  return {
+    dark: imageDigest(settings[FACE_SETTINGS.dark]),
+    light: imageDigest(settings[FACE_SETTINGS.light])
+  };
+}
+
+function startScenario(scenario: Scenario, faces: DiskFaces): DiskGame {
   return {
     scenario,
     position:
       scenario === "opening" ? createInitialDiskFlippingState() : practice,
     flipped: [],
-    passed: null
+    passed: null,
+    faces
   };
 }
 
@@ -53,13 +82,21 @@ export const { initial, update, view } = createBoardApplication<
   typeof assets.palettes.plain
 >({
   palettes: assets.palettes,
-  initial: () => startScenario("opening"),
-  restart: game => startScenario(game.scenario),
+  initial: (_seed, settings) => startScenario("opening", readFaces(settings)),
+  restart: game => startScenario(game.scenario, game.faces),
   update(game, input) {
-    if (input.type === "action") {
-      if (input.id === "scenario-opening") return startScenario("opening");
+    if (input.type === "settings") {
+      // `get()` already reflects this input's changes to this package.
+      const faces = readFaces(get());
+      return faces.dark === game.faces.dark && faces.light === game.faces.light
+        ? game
+        : { ...game, faces };
+    }
+    if (input.type === "press") {
+      if (input.id === "scenario-opening")
+        return startScenario("opening", game.faces);
       if (input.id === "scenario-forced-pass")
-        return startScenario("forced-pass");
+        return startScenario("forced-pass", game.faces);
     }
     const player = game.position.activePlayer;
     if (input.type !== "cell" || player === null) return game;
@@ -80,7 +117,7 @@ export const { initial, update, view } = createBoardApplication<
     return { ...game, position: decision.state, flipped, passed };
   },
   view(game, palette) {
-    const { position, scenario } = game;
+    const { position, scenario, faces } = game;
     const legal = new Set(
       listLegalMoves(position).map(({ x, y }) => y * SIZE + x)
     );
@@ -89,25 +126,31 @@ export const { initial, update, view } = createBoardApplication<
       for (let x = 0; x < SIZE; x += 1) {
         const disk = position.board[y]![x]!;
         const available = legal.has(y * SIZE + x);
-        cells.push({
+        const cell: BoardCell = {
           x,
           y,
           key: `square:${x},${y}`,
-          text:
+          label: `${x + 1}, ${y + 1}: ${disk ? `${PLAYER_NAMES[disk]} disk` : available ? "Legal move" : "Empty"}`
+        };
+        if (disk && faces[disk] !== null) {
+          cell.image = { package: PACKAGE_ID, setting: FACE_SETTINGS[disk] };
+          cell.color = palette.board;
+        } else {
+          cell.text =
             disk === "dark"
               ? "●"
               : disk === "light"
                 ? "○"
                 : available
                   ? "·"
-                  : "",
-          color: disk
+                  : "";
+          cell.color = disk
             ? palette[disk]
             : available
               ? palette.legal
-              : palette.board,
-          label: `${x + 1}, ${y + 1}: ${disk ? `${PLAYER_NAMES[disk]} disk` : available ? "Legal move" : "Empty"}`
-        });
+              : palette.board;
+        }
+        cells.push(cell);
       }
     }
     const score = position.result ?? scoreDiskFlipping(position.board);
@@ -128,13 +171,15 @@ export const { initial, update, view } = createBoardApplication<
       cells,
       status: status.join(" — "),
       actions: [
-        scenario === "opening"
-          ? {
-              id: "scenario-forced-pass",
-              label: assets.passPractice.title,
-              key: "p"
-            }
-          : { id: "scenario-opening", label: "Opening board", key: "p" }
+        {
+          ...(scenario === "opening"
+            ? { id: "scenario-forced-pass", label: assets.passPractice.title }
+            : { id: "scenario-opening", label: "Opening board" }),
+          bindings: [
+            [{ device: "key" as const, code: "KeyP" }],
+            [{ device: "pad" as const, button: 2 }]
+          ]
+        }
       ]
     };
     if (game.flipped.length === 0) return scene;
@@ -145,11 +190,12 @@ export const { initial, update, view } = createBoardApplication<
       frames: [
         {
           duration: 110,
-          cells: cells.map((cell, index) =>
-            flipped.has(index)
-              ? { ...cell, color: palette.legal, text: "◐" }
-              : cell
-          )
+          // Flipping disks show the turn glyph, never a face image.
+          cells: cells.map((cell, index) => {
+            if (!flipped.has(index)) return cell;
+            const { x, y, key, label } = cell;
+            return { x, y, key, label, color: palette.legal, text: "◐" };
+          })
         }
       ]
     };

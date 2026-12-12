@@ -1,13 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
+import { neighborCell } from "../src/features/play/scene-controls";
 import {
-  gamepadAction,
-  keyboardAction,
-  neighborCell,
-  sampleGamepadButtons
-} from "../src/features/play/scene-controls";
-import { boardArea, drawCells } from "../src/features/play/scene-presentation";
-import type { Action } from "../src/runtime/platform";
+  boardArea,
+  drawCells,
+  sceneAnimates
+} from "../src/features/play/scene-presentation";
+import {
+  PLAY_HEADER_HEIGHT,
+  liveStageOrientation,
+  playStageAspect
+} from "../src/features/play/stage-geometry";
+import type { ImageRef } from "../src/runtime/platform";
 
 describe("scene board presentation", () => {
   test("validates board geometry before allocating a cell for every slot", () => {
@@ -16,6 +20,14 @@ describe("scene board presentation", () => {
     expect(boardArea({ width: 1.5, height: 3 })).toBe(0);
     expect(boardArea({ width: 128, height: 33 })).toBe(0);
     expect(boardArea({ width: 2, height: Infinity })).toBe(0);
+  });
+
+  test("only a valid board with frames animates, so the dispatcher never waits for frames nobody plays", () => {
+    const frames = [{ duration: 40, cells: [] }];
+    expect(sceneAnimates({ width: 2, height: 2, frames })).toBe(true);
+    expect(sceneAnimates({ width: 2, height: 2, frames: [] })).toBe(false);
+    expect(sceneAnimates({ width: 2, height: 2 })).toBe(false);
+    expect(sceneAnimates({ width: 0, height: 2, frames })).toBe(false);
   });
 
   test("preserves keyed identity through a swap and accepts an off-board entry position", () => {
@@ -80,87 +92,46 @@ describe("scene board presentation", () => {
       ).tiles[0]?.src
     ).toBeUndefined();
   });
+
+  test("an image setting reference reaches the session's asset resolver unchanged", () => {
+    const face = { package: "@meshwork/disk-flipping", setting: "lightFace" };
+    const requested: ImageRef[] = [];
+    const result = drawCells([{ x: 0, y: 0, image: face }], 1, 1, ref => {
+      requested.push(ref);
+      return "blob:setting-image";
+    });
+    expect(requested).toEqual([face]);
+    expect(result.tiles[0]?.src).toBe("blob:setting-image");
+  });
 });
 
-describe("scene controls", () => {
-  const actions = [
-    { id: "left", label: "Move left", key: "ArrowLeft", buttons: [14] },
-    { id: "rotate", label: "Rotate", key: "KeyZ", keys: ["x"], buttons: [0] },
-    { id: "drop", label: "Drop", key: " ", buttons: [1] },
-    { id: "tab", label: "Tab", key: "Tab" }
-  ] satisfies Action[];
-  const plain = {
-    altKey: false,
-    ctrlKey: false,
-    metaKey: false,
-    isComposing: false
-  };
-
-  test("supports keys and code aliases without capturing browser shortcuts or Tab", () => {
-    expect(
-      keyboardAction(actions, { ...plain, key: "ArrowLeft", code: "ArrowLeft" })
-        ?.id
-    ).toBe("left");
-    expect(
-      keyboardAction(actions, { ...plain, key: "y", code: "KeyZ" })?.id
-    ).toBe("rotate");
-    expect(
-      keyboardAction(actions, { ...plain, key: "X", code: "KeyX" })?.id
-    ).toBe("rotate");
-    expect(
-      keyboardAction(actions, { ...plain, key: " ", code: "Space" })?.id
-    ).toBe("drop");
-    expect(
-      keyboardAction(actions, {
-        ...plain,
-        key: "x",
-        code: "KeyX",
-        ctrlKey: true
-      })
-    ).toBeUndefined();
-    expect(
-      keyboardAction(actions, { ...plain, key: "Tab", code: "Tab" })
-    ).toBeUndefined();
-  });
-
-  test("roving cell navigation does not wrap to another row or past the board", () => {
-    expect(neighborCell("ArrowLeft", 3, 3, 2)).toBe(3);
-    expect(neighborCell("ArrowRight", 3, 3, 2)).toBe(4);
-    expect(neighborCell("ArrowDown", 1, 3, 2)).toBe(4);
-    expect(neighborCell("ArrowDown", 4, 3, 2)).toBe(4);
-    expect(neighborCell("Enter", 1, 3, 2)).toBeUndefined();
-  });
-
-  test("deduplicates held gamepad buttons and maps a standard left stick to the d-pad", () => {
-    const current = new Set<number>();
-    const previous = new Set<number>();
-    sampleGamepadButtons(
-      [
-        null,
-        {
-          mapping: "standard",
-          axes: [-0.5, 0.49],
-          buttons: [{ pressed: false, touched: false, value: 0 }]
-        }
-      ],
-      current
+test("the editor rotates the safe viewport before reserving the immersive header", () => {
+  const portrait = { width: 390, height: 844, insetX: 10, insetY: 34 };
+  const landscape = { width: 844, height: 390, insetX: 34, insetY: 10 };
+  for (const viewport of [portrait, landscape]) {
+    expect(playStageAspect(viewport, "portrait")).toBeCloseTo(
+      380 / (810 - PLAY_HEADER_HEIGHT)
     );
-    expect(gamepadAction(actions, current, previous)?.id).toBe("left");
-    previous.add(14);
-    expect(gamepadAction(actions, current, previous)).toBeUndefined();
-    sampleGamepadButtons(
-      [
-        {
-          mapping: "",
-          axes: [-1, 0],
-          buttons: [{ pressed: true, touched: true, value: 1 }]
-        }
-      ],
-      current
+    expect(playStageAspect(viewport, "landscape")).toBeCloseTo(
+      810 / (380 - PLAY_HEADER_HEIGHT)
     );
-    expect(current).toEqual(new Set([0]));
-    expect(gamepadAction(actions, current, previous)?.id).toBe("rotate");
-  });
+  }
+});
+
+test("a short portrait viewport previews the landscape controls actually used by play", () => {
+  const viewport = { width: 390, height: 450, insetX: 0, insetY: 0 };
+  expect(liveStageOrientation(viewport)).toBe("landscape");
+  expect(playStageAspect(viewport, "landscape")).toBeCloseTo(
+    390 / (450 - PLAY_HEADER_HEIGHT)
+  );
+});
+
+test("roving cell navigation does not wrap to another row or past the board", () => {
+  expect(neighborCell("ArrowLeft", 3, 3, 2)).toBe(3);
+  expect(neighborCell("ArrowRight", 3, 3, 2)).toBe(4);
+  expect(neighborCell("ArrowDown", 1, 3, 2)).toBe(4);
+  expect(neighborCell("ArrowDown", 4, 3, 2)).toBe(4);
+  expect(neighborCell("Enter", 1, 3, 2)).toBeUndefined();
 });
 
 test("the replay view uses a visible progress control and does not enable scene input", async () => {
@@ -174,12 +145,32 @@ test("the replay view uses a visible progress control and does not enable scene 
       "utf8"
     ),
     readFile(
-      new URL("../src/features/play/SceneBoard.vue", import.meta.url),
+      new URL("../src/features/play/SceneGrid.vue", import.meta.url),
       "utf8"
     )
   ]);
   expect(view).toContain(':interactive="!replay"');
   expect(controls).toMatch(/<progress\b/);
+  expect(controls).toMatch(/<q-btn-toggle\b[^>]*\bv-model="speed"/);
   expect(board).toContain('v-if="interactive"');
   expect(board).not.toContain("v-html");
+});
+
+test("on-screen action buttons hold while pressed and send one press and release per keyboard activation", async () => {
+  const board = await readFile(
+    new URL("../src/features/play/SceneBoard.vue", import.meta.url),
+    "utf8"
+  );
+  expect(board).toContain('@pointerdown="holdAction(action.id, $event)"');
+  // A pointer holds its button until it lifts anywhere, even after the button left the scene.
+  for (const event of [
+    '"pointerup"',
+    '"pointercancel"',
+    '"lostpointercapture"'
+  ])
+    expect(board).toContain(event);
+  expect(board).toContain("pointerlessClick($event)");
+  // ABI 1 inputs and the fixed keyboard and gamepad mapping are gone.
+  expect(board).not.toMatch(/type: ["']action["']/);
+  expect(board).not.toContain("getGamepads");
 });

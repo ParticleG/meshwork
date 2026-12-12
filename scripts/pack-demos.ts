@@ -62,9 +62,10 @@ async function authoredFiles(
       target: "browser",
       format: "esm",
       root: repositoryRoot,
-      // Per-demo test configs map guest aliases to source. Keep them external.
+      // Per-demo test configs map guest aliases to source. Keep them external,
+      // like the settings module the host provides to every package.
       tsconfig: join(repositoryRoot, "tsconfig.json"),
-      external: Object.keys(dependencies)
+      external: [...Object.keys(dependencies), "meshwork:settings"]
     });
     const [output] = build.outputs;
     if (build.outputs.length !== 1 || !output || output.kind !== "entry-point")

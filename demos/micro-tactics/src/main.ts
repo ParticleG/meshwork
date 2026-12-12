@@ -12,8 +12,10 @@ import {
   createBoardApplication,
   type BoardAction,
   type BoardCell,
+  type BoardControl,
   type BoardInput,
-  type BoardScene
+  type BoardScene,
+  type BoardSettings
 } from "@meshwork/template-board-controls";
 import {
   layoutFor,
@@ -36,21 +38,43 @@ export type TacticsGame = {
 
 type TacticsPalette = typeof assets.palettes.plain;
 
+const key = (code: string): readonly BoardControl[] => [
+  { device: "key", code }
+];
+const pad = (button: number): readonly BoardControl[] => [
+  { device: "pad", button }
+];
+
+// Cells take pointer input; the d-pad switches scenarios.
 const SCENARIO_ACTIONS: readonly (BoardAction & { scenario: ScenarioId })[] = [
-  { id: "scenario-hex", scenario: "hex", label: scenarios.hex.title, key: "h" },
+  {
+    id: "scenario-hex",
+    scenario: "hex",
+    label: scenarios.hex.title,
+    bindings: [key("KeyH"), pad(12)]
+  },
   {
     id: "scenario-square",
     scenario: "square",
     label: scenarios.square.title,
-    key: "q"
+    bindings: [key("KeyQ"), pad(14)]
   },
   {
     id: "scenario-graph",
     scenario: "graph",
     label: scenarios.graph.title,
-    key: "g"
+    bindings: [key("KeyG"), pad(15)]
   }
 ];
+
+/** The launch-only `scenario` setting picks the opening map. */
+function openingScenario(settings: BoardSettings): ScenarioId {
+  const [chosen] = Array.isArray(settings.scenario) ? settings.scenario : [];
+  return (
+    SCENARIO_ACTIONS.find(action => action.scenario === chosen)?.scenario ??
+    "hex"
+  );
+}
 
 function playerName(id: string): string {
   return id === "alpha" ? "Alpha" : "Beta";
@@ -93,7 +117,7 @@ function summarize(events: readonly MicroTacticsEvent[]): string {
 }
 
 function updateTactics(game: TacticsGame, input: BoardInput): TacticsGame {
-  if (input.type === "action") {
+  if (input.type === "press") {
     const option = SCENARIO_ACTIONS.find(action => action.id === input.id);
     if (option) return startScenario(option.scenario);
     if (input.id === "toggle-projection" && game.scenario === "square") {
@@ -143,7 +167,7 @@ function updateTactics(game: TacticsGame, input: BoardInput): TacticsGame {
         targetLocationId: locationId
       };
     }
-  } else if (input.type === "action") {
+  } else if (input.type === "press") {
     if (input.id === "end-turn") command = { ...base, kind: "end-turn" };
     else if (unitId !== null) {
       if (input.id === "skip-move" || input.id === "skip-act") {
@@ -268,13 +292,13 @@ function tacticsView(game: TacticsGame, palette: TacticsPalette): BoardScene {
     labels.push(projection === "isometric" ? "Isometric" : "Orthographic");
   const actions: BoardAction[] = SCENARIO_ACTIONS.filter(
     action => action.scenario !== scenario
-  ).map(({ id, label, key }) => ({ id, label, key }));
+  ).map(({ id, label, bindings }) => ({ id, label, bindings }));
   if (scenario === "square")
     actions.push({
       id: "toggle-projection",
       label:
         projection === "orthographic" ? "Isometric view" : "Orthographic view",
-      key: "p"
+      bindings: [key("KeyP"), pad(2)]
     });
 
   if (position.result) {
@@ -298,7 +322,11 @@ function tacticsView(game: TacticsGame, palette: TacticsPalette): BoardScene {
             ? `Move: ${reachable.size} destinations`
             : "Move: no reachable destination"
         );
-        actions.push({ id: "skip-move", label: "Skip move", key: "s" });
+        actions.push({
+          id: "skip-move",
+          label: "Skip move",
+          bindings: [key("KeyS"), pad(1)]
+        });
         break;
       case "act": {
         labels.push(
@@ -312,15 +340,26 @@ function tacticsView(game: TacticsGame, palette: TacticsPalette): BoardScene {
             actions.push({
               id: `effect:${id}`,
               label: id === effectId ? `${id} (selected)` : `Use ${id}`,
-              ...(index < 9 ? { key: String(index + 1) } : {})
+              bindings: [
+                ...(index < 9 ? [key(`Digit${index + 1}`)] : []),
+                ...(index < 2 ? [pad(4 + index)] : [])
+              ]
             })
           );
-        actions.push({ id: "skip-act", label: "Skip action", key: "s" });
+        actions.push({
+          id: "skip-act",
+          label: "Skip action",
+          bindings: [key("KeyS"), pad(1)]
+        });
         break;
       }
       case "end-turn":
         labels.push("End turn");
-        actions.push({ id: "end-turn", label: "End turn", key: "e" });
+        actions.push({
+          id: "end-turn",
+          label: "End turn",
+          bindings: [key("KeyE"), pad(9)]
+        });
         break;
     }
   }
@@ -339,7 +378,7 @@ export const { initial, update, view } = createBoardApplication<
   TacticsPalette
 >({
   palettes: assets.palettes,
-  initial: () => startScenario("hex"),
+  initial: (_seed, settings) => startScenario(openingScenario(settings)),
   restart: game => startScenario(game.scenario, game.projection),
   update: updateTactics,
   view: tacticsView

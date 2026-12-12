@@ -137,6 +137,7 @@ export function packageDescriptor(
   return {
     formatVersion: 2,
     package: { id: `@fixture/${kind}`, version: "1.0.0", kind },
+    ...(kind === "application" ? { abi: 2 } : {}),
     entry,
     dependencies: {}
   };

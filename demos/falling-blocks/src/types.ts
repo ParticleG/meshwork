@@ -1,3 +1,4 @@
+import type { Repeats } from "@meshwork/autorepeat";
 import type { JsonValue } from "@meshwork/core/json";
 import type { RngState } from "@meshwork/core/rng";
 import type {
@@ -15,8 +16,16 @@ export type Active = Readonly<{
   origin: Point;
 }>;
 
+/** This application's own settings (see nmesh.json). */
+export type Settings = Readonly<{
+  repeatDelay: number;
+  repeatInterval: number;
+  softDropInterval: number;
+  ghost: boolean;
+}>;
+
 export type State = Readonly<{
-  schemaVersion: 2;
+  schemaVersion: 3;
   board: Board;
   active: Active | null;
   bag: Bag<Piece>;
@@ -25,19 +34,32 @@ export type State = Readonly<{
   holdUsed: boolean;
   score: number;
   lines: number;
-  tick: number;
-  groundedSinceTick: number | null;
   status: "playing" | "game-over";
   rng: RngState;
   spawnCount: number;
   lastLock: Readonly<{ landed: Active; rows: readonly number[] }> | null;
+  /** Session time (`at`) of the latest input. */
+  now: number;
+  /** Session time of the next gravity step. */
+  gravityAt: number;
+  /** Session time at which a grounded piece locks; null while it can fall. */
+  lockAt: number | null;
+  /** Next repeat of each held movement action. */
+  repeats: Repeats;
+  settings: Settings;
 }>;
 
 export type Input =
-  | { type: "action"; id: string }
-  | { type: "cell"; x: number; y: number }
-  | { type: "tick" }
-  | { type: "effect"; id: string; value: JsonValue };
+  | { type: "press"; id: string; at: number }
+  | { type: "release"; id: string; at: number }
+  | { type: "cell"; x: number; y: number; at: number }
+  | { type: "tick"; at: number }
+  | { type: "effect"; id: string; value: JsonValue; at: number }
+  | {
+      type: "settings";
+      at: number;
+      changes: Readonly<Record<string, Readonly<Record<string, JsonValue>>>>;
+    };
 
 export type SceneCell = {
   x: number;
@@ -48,12 +70,27 @@ export type SceneCell = {
   key: string;
 };
 
+export type Control =
+  | { device: "key"; code: string }
+  | { device: "pad"; button: number }
+  | { device: "axis"; axis: number; direction: -1 | 1 }
+  | {
+      device: "gesture";
+      gesture:
+        | "tap"
+        | "two-finger-tap"
+        | "swipe-up"
+        | "swipe-down"
+        | "swipe-left"
+        | "swipe-right"
+        | "long-press";
+    };
+
 export type SceneAction = {
   id: string;
   label: string;
-  key: string;
-  keys?: string[];
-  buttons?: number[];
+  /** Default bindings: each entry is one chord of controls. */
+  bindings: readonly (readonly Control[])[];
 };
 
 export type Scene = {
@@ -62,6 +99,6 @@ export type Scene = {
   cells: SceneCell[];
   actions: readonly SceneAction[];
   status: string;
-  tickMs?: number;
+  wakeMs?: number;
   frames?: { duration: number; cells: SceneCell[] }[];
 };

@@ -2,6 +2,7 @@
   "extends": "../../tsconfig.json",
   "compilerOptions": {
     "paths": {
+      "@meshwork/autorepeat": ["../autorepeat/src/main.ts"],
       "@meshwork/falling-rotation-centers": [
         "../falling-rotation-centers/src/main.ts"
       ],
@@ -10,5 +11,5 @@
       "@meshwork/hold": ["../falling-hold/src/main.ts"]
     }
   },
-  "include": ["src", "test"]
+  "include": ["src", "test", "../meshwork-settings.d.ts"]
 }

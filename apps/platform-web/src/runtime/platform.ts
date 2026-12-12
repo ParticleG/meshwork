@@ -8,8 +8,9 @@ import {
 } from "@meshwork/package-format";
 import { createBroker, type Grants } from "./capabilities";
 import { createGuest } from "./engine/client";
-import { assertRecordRuntime, RECORD_RUNTIME } from "./engine/identity";
+import { recordRuntimeError, RECORD_RUNTIME } from "./engine/identity";
 import {
+  decodeRecordSettings,
   encodeRecord,
   MAX_RECORD_FILE_BYTES,
   readRecordFile,
@@ -24,12 +25,53 @@ import {
   type SessionRecord,
   type StoredRecord
 } from "./session";
+import {
+  checkSnapshot,
+  resolveSettings,
+  toGuestSettings,
+  type PlatformSettingsLayer
+} from "./settings";
 import * as storage from "./storage";
 export type { Grants } from "./capabilities";
-export type { ValidatedNmeshPackage } from "@meshwork/package-format";
-export type { Action, Cell, Frame, ImageRef, Input, Scene } from "./scene";
-export type { GameSession, StoredRecord } from "./session";
 export { RECORD_FILE_EXTENSION } from "./record-file";
+export type {
+  NmeshSettingSpec,
+  NmeshSettings,
+  ValidatedNmeshPackage
+} from "@meshwork/package-format";
+export type {
+  Action,
+  Binding,
+  Cell,
+  Frame,
+  Gesture,
+  GuestControl,
+  GuestSettingValue,
+  ImageRef,
+  Input,
+  Scene
+} from "./scene";
+export type { GameSession, HostInput, StoredRecord } from "./session";
+export { checkStoredValue, createBlobValue, resolveSettings } from "./settings";
+export type {
+  BlobSettingValue,
+  HostSettingsChanges,
+  PackageSettingValues,
+  PlatformSettingsLayer,
+  SettingsSnapshot,
+  StoredSettingValue
+} from "./settings";
+export {
+  deleteAppSettings,
+  readAppSettings,
+  writeAppSettings,
+  type AppSettings
+} from "./storage";
+
+/** The guest interface version this host implements. */
+export const HOST_ABI = RECORD_RUNTIME.guestAbiVersion;
+/** The reserved platform layer: no remote source exists yet, so it supplies and locks nothing. */
+export const PLATFORM_SETTINGS_LAYER: PlatformSettingsLayer = Object.freeze({});
 
 const catalogPath = "/assets/catalog/";
 async function seedCatalog() {
@@ -106,19 +148,65 @@ export async function removePackage(
 ): Promise<void> {
   await storage.deleteInstalled(id, version);
 }
-export async function listRecords(): Promise<StoredRecord[]> {
-  return (await storage.getEntries()).map(
-    ({ id, title, kind, createdAt, packageId, version }) => ({
+// Before portable records, ABI 2 saves had settings but no runtime stamp.
+function unstamped(record: SessionRecord): boolean {
+  return (
+    record.guestAbiVersion === undefined &&
+    record.engineIdentity === undefined &&
+    record.settings !== undefined
+  );
+}
+
+function incompatibility(record: SessionRecord): string | undefined {
+  return unstamped(record) ? undefined : recordRuntimeError(record);
+}
+
+async function readCompatibleRecord(id: string): Promise<SessionRecord> {
+  const record = await storage.readEntry(id);
+  const error = incompatibility(record);
+  if (error) throw new Error(error);
+  return record;
+}
+
+export async function listRecords(): Promise<
+  (StoredRecord & { incompatibility: string | undefined })[]
+> {
+  return (await storage.getEntries()).map(record => {
+    const { id, title, kind, createdAt, packageId, version } = record;
+    return {
       id,
       title,
       kind,
       createdAt,
       packageId,
-      version
-    })
-  );
+      version,
+      incompatibility: incompatibility(record)
+    };
+  });
 }
 export const removeRecord = storage.deleteEntry;
+
+function findApplication(
+  id: string,
+  version: string,
+  installed: readonly ValidatedNmeshPackage[]
+) {
+  const root = installed.find(
+    p => p.manifest.package.id === id && p.manifest.package.version === version
+  );
+  if (!root || root.manifest.package.kind !== "application")
+    throw new Error("Application is not installed");
+  return root;
+}
+
+/** Resolve the graph for the settings editor without starting a guest. */
+export async function applicationGraph(
+  id: string,
+  version: string
+): Promise<ValidatedNmeshPackage[]> {
+  const installed = await listPackages();
+  return resolvePackages(findApplication(id, version, installed), installed);
+}
 
 function resolveApplication(
   id: string,
@@ -143,11 +231,12 @@ function resolveApplication(
           .join(", ")}`
       );
   }
-  const root = installed.find(
-    p => p.manifest.package.id === id && p.manifest.package.version === version
-  );
-  if (!root || root.manifest.package.kind !== "application")
-    throw new Error("Application is not installed");
+  const root = findApplication(id, version, installed);
+  const { abi } = root.manifest;
+  if (abi !== HOST_ABI)
+    throw new Error(
+      `This application targets runtime interface ${abi ?? 1}; this platform supports interface ${HOST_ABI}`
+    );
   const graph = resolvePackages(root, installed);
   const pins = graph.map(p => ({
     id: p.manifest.package.id,
@@ -175,10 +264,17 @@ async function verifyTranscript(
   application: ReturnType<typeof resolveApplication>
 ): Promise<void> {
   const { root, graph } = application;
+  if (!checkSnapshot(graph, record.settings))
+    throw new Error("Record settings do not match its packages");
   const deadline = AbortSignal.timeout(60_000);
   const session = await createGameSession({
     ...application,
-    guest: await createGuest(graph, root),
+    settings: record.settings,
+    guest: await createGuest(
+      graph,
+      root,
+      toGuestSettings(record.settings, graph)
+    ),
     seed: record.seed,
     controller: new AbortController(),
     record: { ...record, kind: "replay" },
@@ -204,17 +300,9 @@ export async function exportRecord(
   id: string,
   includePackages: boolean
 ): Promise<File> {
-  const stored = await storage.readEntry(id);
-  const {
-    guestAbiVersion,
-    engineIdentity,
-    id: recordId,
-    title: _title,
-    ...transcript
-  } = stored;
-  const legacy = guestAbiVersion === undefined && engineIdentity === undefined;
-  if (!legacy) assertRecordRuntime(stored);
-  const portable: PortableRecord = { ...RECORD_RUNTIME, ...transcript };
+  const stored = await readCompatibleRecord(id);
+  const legacy = unstamped(stored);
+  const portable: PortableRecord = { ...stored, ...RECORD_RUNTIME };
   const bytes = encodeRecord(portable);
   const archives: Uint8Array<ArrayBuffer>[] = [];
   if (legacy || includePackages) {
@@ -247,7 +335,7 @@ export async function exportRecord(
   }
   const app = stored.packageId.split("/")[1] ?? "meshwork";
   return recordFile(
-    `${app}-${stored.kind}-${recordId}${RECORD_FILE_EXTENSION}`,
+    `${app}-${stored.kind}-${stored.id}${RECORD_FILE_EXTENSION}`,
     bytes,
     archives
   );
@@ -265,7 +353,7 @@ export async function importRecord(file: File): Promise<void> {
   );
   // No bundled archive is installed or visible until the complete transcript verifies.
   const local: SessionRecord = {
-    ...record,
+    ...(await decodeRecordSettings(record, application.graph)),
     id: crypto.randomUUID(),
     title: application.root.manifest.package.title ?? record.packageId
   };
@@ -289,14 +377,29 @@ async function launch(
     record?.pins
   );
   const namespace = canonicalHash({ root: root.packageDigest, pins });
+  if (record && !checkSnapshot(graph, record.settings))
+    throw new Error("Record settings do not match its packages");
+  // A record keeps its own settings; a new game takes the user's current values.
+  const settings =
+    record?.settings ??
+    resolveSettings(
+      graph,
+      PLATFORM_SETTINGS_LAYER,
+      (await storage.readAppSettings(id))?.values ?? {}
+    );
   const controller = new AbortController();
-  const guest = await createGuest(graph, root);
+  const guest = await createGuest(
+    graph,
+    root,
+    toGuestSettings(settings, graph)
+  );
   return createGameSession({
     guest,
     root,
     graph,
     pins,
     seed,
+    settings,
     controller,
     ...(record ? { record } : {}),
     execute: createBroker(
@@ -321,11 +424,6 @@ export async function openRecord(
   id: string,
   grants: Grants
 ): Promise<GameSession> {
-  const record = await storage.readEntry(id);
-  if (
-    record.guestAbiVersion !== undefined ||
-    record.engineIdentity !== undefined
-  )
-    assertRecordRuntime(record);
+  const record = await readCompatibleRecord(id);
   return launch(record.packageId, record.version, record.seed, grants, record);
 }

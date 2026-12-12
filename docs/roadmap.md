@@ -28,7 +28,8 @@ The baseline is the current [v2 package host](README.md): offline `.nmesh` insta
 
 These facts about the current implementation constrain cloud saves, replay sharing, and multiplayer:
 
-- New records carry guest ABI and engine identities and can be transferred offline as `.nmesh-record` files. Records can contain the results of guest effects, including network responses and user-data values. See [Exporting and importing records](README.md#exporting-and-importing-records).
+- Records, application settings and input profiles are stored locally in `meshwork-runtime-v2`. Settings documents (values plus input profile) can be transferred as JSON, separately from records.
+- New records carry the guest ABI and engine identity. A `.nmesh-record` file includes exact package pins, the seed, initial settings, timed inputs and state hashes. Settings can contain custom images or binaries, and recorded effects can contain network responses and user-data values. See [Exporting and importing records](README.md#exporting-and-importing-records).
 - The guest engine runs only in a browser worker ([`runtime/engine`](../apps/platform-web/src/runtime/engine)). Nothing can execute a pinned graph outside a browser.
 - The guest ABI is single-participant: `update(state, input)` has no player identity, and `view(state)` has no per-viewer projection.
 
@@ -42,6 +43,8 @@ These facts about the current implementation constrain cloud saves, replay shari
 | Cloud saves                    | `CLOUD_SAVES`               | Yes    | Record owner         | Portable records                                   |
 | Replay sharing                 | `REPLAY_SHARING`            | Yes    | Uploader if required | Portable records; headless host if server-verified |
 | Authoritative multiplayer      | `AUTHORITATIVE_MULTIPLAYER` | Yes    | Player and session   | Headless host; multiplayer ABI                     |
+| Settings and profile sync      | `INPUT_PROFILE_SYNC`        | Yes    | Settings owner       | Shares identity and storage with cloud saves       |
+| Remote settings delivery       | `REMOTE_SETTINGS`           | Yes    | Operator or room     | —                                                  |
 
 "Identity needed" means the minimum for that capability. It does not approve accounts, profiles, or social features.
 
@@ -55,12 +58,18 @@ graph LR
   CS[Cloud saves]
   RS[Replay sharing]
   MP[Authoritative multiplayer]
+  SY[Settings and profile sync]
+  RM[Remote settings delivery]
 
   V2 --> PR
   V2 --> RF
   RF --> RP
   PR --> CS
   PR --> RS
+  V2 --> SY
+  CS -. shared identity and storage .- SY
+  V2 --> RM
+  RM -. per-room settings .-> MP
   HH -. if server verifies .-> RS
   HH --> MP
 ```
@@ -122,11 +131,33 @@ v2-specific requirements:
 
 **Non-goals:** live spectating, comments, feeds, leaderboards, and cloud saves.
 
+## Settings and profile sync
+
+**Brief:** `INPUT_PROFILE_SYNC`. The local settings document is the unit: per-application setting values and the input profile, exactly as the settings page exports them.
+
+1. The brief defines owner identity, consent, encryption, retention, deletion including backups, and quotas. Identity and storage are shared with cloud saves when both are accepted; acceptance of one does not approve the other.
+2. A downloaded document goes through the same strict import as a local file: schema checks against the installed graph, rebuilt blob values, and `readProfile` for the input profile. Values the current schema rejects fall back to defaults and are reported.
+3. Documents are revisioned. Updates use compare-and-swap and surface conflicts per application; never latest-wins across devices.
+4. Device-specific data stays local unless the brief says otherwise: tilt calibration, touch layout, and motion thresholds may be excluded from sync.
+
+**Non-goals:** syncing records, user-data namespaces, or packages.
+
+## Remote settings delivery
+
+**Brief:** `REMOTE_SETTINGS`. Fills the reserved platform layer that resolution already applies between package defaults and user values.
+
+1. A source supplies `values` and `locked` keys per package id. The host validates every value against the installed schema exactly like a user value; invalid entries are ignored and reported.
+2. The brief defines who may publish values (operator, room host), signing or authentication, scope (all applications, one application, one room), expiry, and audit.
+3. Values apply at launch. A change during a session is delivered as a recorded `settings` input for `live` keys only, so Saves and Replays reproduce it; launch-only keys wait for the next session.
+4. Without the source, or offline, the platform layer stays empty and every local flow is unchanged.
+
+**Non-goals:** remote code, permission grants, input-profile pushes, and overriding locked keys from the client.
+
 ## Authoritative multiplayer
 
 **Brief:** `AUTHORITATIVE_MULTIPLAYER`. Depends on the headless host and a multiplayer guest ABI.
 
-1. Define a multiplayer ABI as a new declared contract: inputs carry a server-assigned participant and sequence, and views are projected per participant so hidden information stays hidden. Single-player packages keep the current ABI.
+1. Define a multiplayer ABI as a new declared contract: inputs carry a server-assigned participant and sequence, and views are projected per participant so hidden information stays hidden. Single-player packages keep the current ABI. Per-room configuration arrives through remote settings delivery and recorded `settings` inputs, not a separate mechanism.
 2. The server runs the exact pinned graph and owns the seed, state, tick schedule, and command order. Clients submit commands only, never state, hashes, results, or another participant's commands.
 3. Client and server negotiate the protocol version, exact pins, ABI version, and engine identity before a session starts, and reject any mismatch.
 4. Define the policy for effects inside authoritative sessions: disabled, or brokered by the server. Clients never execute effects on behalf of the authority.

@@ -17,6 +17,13 @@ export function boardArea(scene: Pick<Scene, "width" | "height">): number {
     : 0;
 }
 
+/** Whether the board plays the scene's frames; a scene without a valid board has none to show. */
+export function sceneAnimates(
+  scene: Pick<Scene, "width" | "height" | "frames">
+): boolean {
+  return boardArea(scene) > 0 && (scene.frames?.length ?? 0) > 0;
+}
+
 interface Tile {
   id: string;
   text: string | undefined;

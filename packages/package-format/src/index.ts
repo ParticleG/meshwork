@@ -5,6 +5,7 @@ export {
   NMESH_IMAGE_MAX_BYTES,
   NMESH_JSON_MAX_BYTES,
   NMESH_MANIFEST_MAX_BYTES,
+  NMESH_MAX_ABI,
   NMESH_MAX_DEPENDENCIES,
   NMESH_MAX_FILES,
   NMESH_MAX_NETWORK_ORIGINS,
@@ -18,22 +19,40 @@ export {
 } from "./manifest.js";
 export { packNmesh } from "./pack.js";
 export { resolvePackages } from "./resolve.js";
+export { checkSettingValue, NMESH_SETTINGS_MAX_KEYS } from "./settings.js";
 export { parseStrictJson } from "./strict-json.js";
 export type { StrictJsonOptions } from "./strict-json.js";
-export { NMESH_FORMAT_VERSION, PACKAGE_DIGEST_DOMAIN } from "./types.js";
+export {
+  NMESH_FORMAT_VERSION,
+  NMESH_SETTING_CATEGORIES,
+  PACKAGE_DIGEST_DOMAIN
+} from "./types.js";
 export type {
   JsonValue,
   NmeshAuthorManifest,
+  NmeshBinarySetting,
+  NmeshBooleanSetting,
+  NmeshChoiceOption,
+  NmeshChoiceSetting,
   NmeshDependency,
   NmeshEntry,
   NmeshFile,
   NmeshImageMetadata,
+  NmeshImageSetting,
+  NmeshIntegerSetting,
+  NmeshJsonSetting,
   NmeshManifest,
   NmeshMediaType,
+  NmeshNumberSetting,
   NmeshPackageCoordinate,
   NmeshPackageIdentity,
   NmeshPackageKind,
   NmeshPermissions,
+  NmeshSettingCategory,
+  NmeshSettings,
+  NmeshSettingSpec,
+  NmeshSettingType,
+  NmeshStringSetting,
   PackNmeshInput,
   PackedNmesh,
   Sha256Digest,

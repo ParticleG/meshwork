@@ -9,10 +9,16 @@ import {
   type QuickJSWASMModule,
   type VmCallResult
 } from "quickjs-emscripten-core";
-import type { GuestModule, ModuleGraph } from "./module-graph";
+import type { GuestSettings } from "./guest-settings";
+import {
+  SETTINGS_SPECIFIER,
+  type GuestModule,
+  type ModuleGraph
+} from "./module-graph";
 import {
   decodeGuestJson,
   encodeGuestJson,
+  encodeGuestValue,
   utf8,
   type GuestProgram
 } from "./protocol";
@@ -27,24 +33,31 @@ const VM_HEAP_BYTES = 32 * 1024 * 1024;
 const VM_STACK_BYTES = 512 * 1024;
 const BOOTSTRAP = "meshwork-internal:bootstrap";
 const WASM_PRELUDE = "meshwork-internal:wasm-prelude";
+const SETTINGS_PRELUDE = "meshwork-internal:settings-prelude";
+const SETTINGS_MODULE = "meshwork-internal:settings/";
 const IMPORT_PREFIX = "meshwork-internal:link/";
 const REJECTED_IMPORT = "meshwork-internal:rejected/";
 const BRIDGES = "__meshworkWasmBridges";
+const SETTINGS_REGISTRY = "__meshworkSettings";
 
 export class JavaScriptModules {
   readonly #vm: QuickJSContext;
   readonly #run: QuickJSHandle;
   readonly #narrowBigInt: QuickJSHandle;
+  readonly #freezeSettings: QuickJSHandle;
   readonly #bits: QuickJSHandle;
   readonly #describe?: QuickJSHandle;
   readonly #namespaces = new Map<GuestModule, QuickJSHandle>();
   readonly #nativeSources = new Map<string, string>();
+  readonly #settingsSources = new Map<string, string>();
+  readonly #settingsPublishers = new Map<string, QuickJSHandle>();
   #deadline = performance.now() + STARTUP_CPU_MS;
   #depth = 0;
 
   static async create(
     graph: ModuleGraph,
-    wasm: WasmModules
+    wasm: WasmModules,
+    settings: GuestSettings
   ): Promise<JavaScriptModules> {
     const variant = newVariant(quickjsVariant, {
       wasmMemory: new WebAssembly.Memory({ initial: 256, maximum: 1_024 })
@@ -52,14 +65,16 @@ export class JavaScriptModules {
     return new JavaScriptModules(
       await newQuickJSWASMModuleFromVariant(variant),
       graph,
-      wasm
+      wasm,
+      settings
     );
   }
 
   private constructor(
     engine: QuickJSWASMModule,
     private readonly graph: ModuleGraph,
-    private readonly wasm: WasmModules
+    private readonly wasm: WasmModules,
+    private readonly settings: GuestSettings
   ) {
     const runtime = engine.newRuntime({
       memoryLimitBytes: VM_HEAP_BYTES,
@@ -77,16 +92,44 @@ export class JavaScriptModules {
     const bootstrap = this.#evaluate(QUICKJS_BOOTSTRAP, BOOTSTRAP, "global");
     this.#run = this.#vm.getProp(bootstrap, "run");
     this.#narrowBigInt = this.#vm.getProp(bootstrap, "narrowBigInt");
+    this.#freezeSettings = this.#vm.getProp(bootstrap, "settings");
     this.#describe = this.#vm.getProp(bootstrap, "describe");
     this.#bits = this.#vm.newNumber(64);
     bootstrap.dispose();
     // Cache QuickJS's genuine BigInt constructor before a package can replace it.
     this.#vm.newBigInt(0n).dispose();
     this.#prepareWasmModules();
+    this.#prepareSettingsModules();
   }
 
   beginCall(): void {
     this.#deadline = performance.now() + CALL_CPU_MS;
+  }
+
+  /** Gives these packages' `get()` a deep-frozen copy of their current settings. */
+  publishSettings(coordinates: Iterable<string>): void {
+    const vm = this.#vm;
+    for (const key of coordinates) {
+      const publish = this.#settingsPublishers.get(key);
+      if (!publish) continue;
+      Scope.withScope(scope => {
+        const encoded = scope.manage(
+          vm.newString(utf8.decode(encodeGuestValue(this.settings.get(key))))
+        );
+        const value = scope.manage(
+          this.#take(
+            vm.callFunction(this.#freezeSettings, vm.undefined, [encoded]),
+            "Guest settings could not be published"
+          )
+        );
+        scope.manage(
+          this.#take(
+            vm.callFunction(publish, vm.undefined, [value]),
+            "Guest settings could not be published"
+          )
+        );
+      });
+    }
   }
 
   program(file: GuestModule): GuestProgram {
@@ -243,6 +286,47 @@ export class JavaScriptModules {
     });
   }
 
+  #prepareSettingsModules(): void {
+    const vm = this.#vm;
+    const coordinates: string[] = [];
+    for (const file of this.graph.files.values()) {
+      const key = file.owner.coordinate;
+      const name = `${SETTINGS_MODULE}${key}`;
+      if (file.type !== "js" || this.#settingsSources.has(name)) continue;
+      coordinates.push(key);
+      // The module exports only `get`; the host alone keeps its publisher.
+      this.#settingsSources.set(
+        name,
+        [
+          "let current;",
+          "export const get = () => current;",
+          `globalThis.${SETTINGS_REGISTRY}[${JSON.stringify(key)}] = value => { current = value; };`
+        ].join("\n")
+      );
+    }
+    Scope.withScope(scope => {
+      const publishers = scope.manage(vm.newObject());
+      // As with Wasm adapters, only generated modules execute while the registry
+      // exists. A package later reaches only its own module via meshwork:settings.
+      vm.setProp(vm.global, SETTINGS_REGISTRY, publishers);
+      this.#evaluateModule(
+        [...this.#settingsSources.keys()]
+          .map(name => `import ${JSON.stringify(name)};`)
+          .join("\n"),
+        SETTINGS_PRELUDE
+      ).dispose();
+      this.#evaluate(
+        `delete globalThis.${SETTINGS_REGISTRY}`,
+        BOOTSTRAP,
+        "global"
+      ).dispose();
+      for (const key of coordinates)
+        this.#settingsPublishers.set(key, vm.getProp(publishers, key));
+    });
+    this.#settingsSources.clear();
+    this.publishSettings(coordinates);
+  }
+
   #callable(file: GuestModule, name: string): QuickJSHandle {
     let namespace = this.#namespaces.get(file);
     if (!namespace) {
@@ -267,6 +351,8 @@ export class JavaScriptModules {
     this.#checkDeadline();
     if (name.startsWith(REJECTED_IMPORT))
       throw new Error(name.slice(REJECTED_IMPORT.length));
+    const generated = this.#settingsSources.get(name);
+    if (generated !== undefined) return generated;
     const file = this.graph.files.get(name);
     if (!file) throw new Error(`Unknown guest module: ${name}`);
     if (file.type === "wasm") {
@@ -288,6 +374,8 @@ export class JavaScriptModules {
       this.#checkDeadline();
       if (base === WASM_PRELUDE && this.#nativeSources.has(specifier))
         return specifier;
+      if (base === SETTINGS_PRELUDE && this.#settingsSources.has(specifier))
+        return specifier;
       if (
         base === `${IMPORT_PREFIX}${specifier}` &&
         this.graph.files.has(specifier)
@@ -295,6 +383,9 @@ export class JavaScriptModules {
         return specifier;
       const file = this.graph.files.get(base);
       if (!file) throw new Error("Guest import has no declared parent module");
+      // Each package's prelude-evaluated settings module stays in the module cache.
+      if (specifier === SETTINGS_SPECIFIER && file.type === "js")
+        return `${SETTINGS_MODULE}${file.owner.coordinate}`;
       return this.graph.resolve(file, specifier).name;
     } catch (error) {
       // QuickJS Emscripten 0.32 duplicates the returned name even when it is a

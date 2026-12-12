@@ -1,6 +1,6 @@
 {
   "name": "@meshwork/package-format",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Strict .nmesh v2 validation, deterministic authoring, and exact graph resolution",
   "license": "MIT",
   "bin": {

@@ -1,5 +1,11 @@
 import { coordinate, type EnginePackage } from "./protocol";
 
+/**
+ * Reserved import that resolves, per importing JS package, to that package's
+ * own settings. A manifest can never declare it as a dependency alias.
+ */
+export const SETTINGS_SPECIFIER = "meshwork:settings";
+
 export type ModuleType = "js" | "json" | "wasm";
 
 export function moduleType(path: string): ModuleType | undefined {
@@ -9,7 +15,8 @@ export function moduleType(path: string): ModuleType | undefined {
   return undefined;
 }
 
-interface ModulePackage {
+export interface ModulePackage {
+  readonly coordinate: string;
   readonly manifest: EnginePackage["manifest"];
   readonly files: ReadonlyMap<string, GuestModule>;
 }
@@ -48,7 +55,8 @@ function relativePath(base: string, specifier: string): string | undefined {
 export class ModuleGraph {
   readonly root: GuestModule;
   readonly files: ReadonlyMap<string, GuestModule>;
-  readonly #packages = new Map<string, ModulePackage>();
+  /** Packages reachable from the root, keyed by coordinate. */
+  readonly packages: ReadonlyMap<string, ModulePackage>;
 
   constructor(rows: readonly EnginePackage[], root: string) {
     const available = new Map<string, EnginePackage>();
@@ -57,15 +65,20 @@ export class ModuleGraph {
       const key = coordinate(id, version);
       if (available.has(key))
         throw new Error(`Duplicate guest package: ${key}`);
+      if (Object.hasOwn(row.manifest.dependencies, SETTINGS_SPECIFIER))
+        throw new Error(
+          `Reserved guest import ${SETTINGS_SPECIFIER} declared by ${key}`
+        );
       available.set(key, row);
     }
 
     const files = new Map<string, GuestModule>();
+    const packages = new Map<string, ModulePackage>();
     const visiting = new Set<string>();
     const visit = (key: string): ModulePackage => {
       if (visiting.has(key))
         throw new Error(`Cyclic guest package dependency: ${key}`);
-      const existing = this.#packages.get(key);
+      const existing = packages.get(key);
       if (existing) return existing;
       const row = available.get(key);
       if (!row) throw new Error(`Missing guest package: ${key}`);
@@ -75,7 +88,11 @@ export class ModuleGraph {
       }
       visiting.delete(key);
       const packageFiles = new Map<string, GuestModule>();
-      const owner = { manifest: row.manifest, files: packageFiles };
+      const owner = {
+        coordinate: key,
+        manifest: row.manifest,
+        files: packageFiles
+      };
       for (const [path, bytes] of row.entries) {
         const type = moduleType(path);
         if (!type || packageFiles.has(path))
@@ -87,7 +104,7 @@ export class ModuleGraph {
       }
       if (!packageFiles.has(row.manifest.entry))
         throw new Error(`Missing guest entry: ${key}`);
-      this.#packages.set(key, owner);
+      packages.set(key, owner);
       return owner;
     };
     const main = visit(root);
@@ -96,6 +113,7 @@ export class ModuleGraph {
       throw new Error("Guest root must be an application");
     this.root = entry;
     this.files = files;
+    this.packages = packages;
   }
 
   resolve(base: GuestModule, specifier: string): GuestModule {
@@ -109,7 +127,7 @@ export class ModuleGraph {
         const dependency = base.owner.manifest.dependencies[specifier];
         const owner =
           dependency &&
-          this.#packages.get(coordinate(dependency.id, dependency.version));
+          this.packages.get(coordinate(dependency.id, dependency.version));
         const target = owner?.files.get(owner.manifest.entry);
         if (target) return target;
       }

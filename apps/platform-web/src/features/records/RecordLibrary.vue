@@ -8,12 +8,11 @@ import {
   importRecord,
   listRecords,
   RECORD_FILE_EXTENSION,
-  removeRecord,
-  type StoredRecord
+  removeRecord
 } from "../../runtime/platform";
 
 const { t } = useI18n();
-const records = shallowRef<StoredRecord[]>([]);
+const records = shallowRef<Awaited<ReturnType<typeof listRecords>>>([]);
 const loading = ref(true);
 const removing = ref(false);
 const confirming = ref<string | null>(null);
@@ -207,6 +206,12 @@ onMounted(load);
                   <code>{{ record.packageId }}</code> · {{ record.version }} ·
                   {{ dateFormat.format(record.createdAt) }}
                 </p>
+                <p
+                  v-if="record.incompatibility"
+                  class="meshwork-status meshwork-status--error q-mb-none"
+                >
+                  {{ record.incompatibility }}
+                </p>
               </q-card-section>
               <q-card-actions class="q-px-md q-pb-md">
                 <q-btn
@@ -219,13 +224,14 @@ onMounted(load);
                         : 'records.watch'
                     )
                   "
+                  :disable="!!record.incompatibility"
                   :to="recordPlayTarget(record)"
                 />
                 <q-btn
                   outline
                   no-caps
                   :label="t('records.export')"
-                  :disable="exporting || removing"
+                  :disable="!!record.incompatibility || exporting || removing"
                   @click="
                     confirming = null;
                     exportId = record.id;

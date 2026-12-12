@@ -2,10 +2,11 @@
   "formatVersion": 2,
   "package": {
     "id": "@meshwork/game-micro-tactics",
-    "version": "2.0.0",
+    "version": "3.0.0",
     "kind": "application",
     "title": "Micro Tactics"
   },
+  "abi": 2,
   "entry": "main.js",
   "dependencies": {
     "@meshwork/rules-micro-tactics": {
@@ -18,7 +19,23 @@
     },
     "@meshwork/template-board-controls": {
       "id": "@meshwork/template-board-controls",
-      "version": "2.0.0"
+      "version": "3.0.0"
+    }
+  },
+  "settings": {
+    "scenario": {
+      "type": "choice",
+      "label": "Opening scenario",
+      "description": "The map a new game starts on.",
+      "category": "gameplay",
+      "options": [
+        { "value": "hex", "label": "Hex skirmish" },
+        { "value": "square", "label": "Square crossroads" },
+        { "value": "graph", "label": "Graph barrage" }
+      ],
+      "minItems": 1,
+      "maxItems": 1,
+      "default": ["hex"]
     }
   }
 }

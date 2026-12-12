@@ -2,10 +2,11 @@
   "formatVersion": 2,
   "package": {
     "id": "@meshwork/game-disk-flipping",
-    "version": "2.0.0",
+    "version": "3.0.0",
     "kind": "application",
     "title": "Disk Flipping"
   },
+  "abi": 2,
   "entry": "main.js",
   "dependencies": {
     "@meshwork/rules-disk-flipping": {
@@ -18,7 +19,29 @@
     },
     "@meshwork/template-board-controls": {
       "id": "@meshwork/template-board-controls",
-      "version": "2.0.0"
+      "version": "3.0.0"
+    }
+  },
+  "settings": {
+    "darkDisk": {
+      "type": "image",
+      "label": "Dark disk image",
+      "description": "Picture for dark disks. Without one, dark disks use the palette.",
+      "category": "display",
+      "live": true,
+      "maxBytes": 262144,
+      "maxWidth": 512,
+      "maxHeight": 512
+    },
+    "lightDisk": {
+      "type": "image",
+      "label": "Light disk image",
+      "description": "Picture for light disks. Without one, light disks use the palette.",
+      "category": "display",
+      "live": true,
+      "maxBytes": 262144,
+      "maxWidth": 512,
+      "maxHeight": 512
     }
   }
 }

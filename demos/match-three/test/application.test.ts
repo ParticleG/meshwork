@@ -10,7 +10,8 @@ import {
 import { initial, update, view } from "../src/main";
 import { buildMatchThreeFrames } from "../src/presentation";
 
-const select = (x: number, y: number) => ({ type: "cell" as const, x, y });
+const select = (x: number, y: number) =>
+  ({ type: "cell", x, y, at: 0 }) as const;
 
 function at<T extends { x: number; y: number }>(
   cells: readonly T[],
@@ -29,15 +30,26 @@ describe("external Match Three application", () => {
       label: "yellow, selected"
     });
     expect(view(selected).actions).toEqual([
-      { id: "cancel-selection", key: "Escape", label: "Cancel selection" }
+      {
+        id: "cancel-selection",
+        label: "Cancel selection",
+        bindings: [
+          [{ device: "key", code: "Escape" }],
+          [{ device: "pad", button: 1 }]
+        ]
+      }
     ]);
     expect(update(selected, select(-1, 0))).toBe(selected);
     const retargeted = update(selected, select(1, 1));
     expect(retargeted.selected).toEqual({ x: 1, y: 1 });
     expect(retargeted.game).toBe(game.game);
+    expect(
+      update(retargeted, { type: "release", id: "cancel-selection", at: 0 })
+    ).toBe(retargeted);
     const canceled = update(retargeted, {
-      type: "action",
-      id: "cancel-selection"
+      type: "press",
+      id: "cancel-selection",
+      at: 0
     });
     expect(canceled.selected).toBeNull();
     expect(canceled.game).toBe(game.game);
@@ -138,5 +150,16 @@ describe("external Match Three application", () => {
     const scene = view({ ...start, ...motion, game: result.game });
     expect(scene.status).toContain("Score 160 / 1000 · 19 moves left");
     expect(scene.frames).toBeUndefined();
+  });
+
+  test("starts with the launch move limit and target score", () => {
+    const custom = initial(8, { moveLimit: 5, targetScore: 200 });
+    expect(view(custom).status).toContain("Score 0 / 200 · 5 moves left");
+    expect(custom.game.state.board).toEqual(initial(8).game.state.board);
+    const swapped = update(update(custom, select(4, 0)), select(5, 0));
+    expect(view(swapped).status).toContain(
+      "Score 160 / 200 · 4 moves left · Select two adjacent pieces to swap."
+    );
+    expect(initial(8, { moveLimit: 0 }).game.state.movesRemaining).toBe(20);
   });
 });

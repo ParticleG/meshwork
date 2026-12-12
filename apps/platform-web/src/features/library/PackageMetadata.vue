@@ -4,7 +4,8 @@ import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import {
   packageDetailsPath,
-  packagePlayTarget
+  packagePlayTarget,
+  settingsPath
 } from "../../router/platform-paths";
 import {
   listPackages,
@@ -190,6 +191,15 @@ onMounted(load);
               no-caps
               :to="packagePlayTarget(item)"
               :label="t('common.play')"
+            />
+            <q-btn
+              v-if="manifest.package.kind === 'application'"
+              outline
+              color="primary"
+              no-caps
+              icon="tune"
+              :to="settingsPath(manifest.package.id, manifest.package.version)"
+              :label="t('settings.open')"
             />
             <q-btn
               outline

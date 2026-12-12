@@ -128,8 +128,9 @@ export class WasmModules {
     };
     return {
       call(operation, args) {
-        // Request JSON is [seed], [state, input], or [state]; the reply is one JSON value.
-        // The returned i64 packs the unsigned pointer above the unsigned UTF-8 byte count.
+        // Request JSON is [seed, settings], [state, input], or [state]; the reply is
+        // one JSON value. The returned i64 packs the unsigned pointer above the
+        // unsigned UTF-8 byte count.
         const pointer = Number(alloc(args.byteLength)) >>> 0;
         memoryRange(memory, pointer, args.byteLength).set(args);
         const result = handlers[operation](pointer, args.byteLength);

@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import { REPLAY_SPEEDS, type ReplaySpeed } from "../play/play-input";
 
 defineProps<{
   position: number;
@@ -8,6 +10,8 @@ defineProps<{
   canStep: boolean;
   busy: boolean;
 }>();
+/** Multiple of the recorded pace. */
+const speed = defineModel<ReplaySpeed>("speed", { required: true });
 
 defineEmits<{
   toggle: [];
@@ -16,6 +20,12 @@ defineEmits<{
 }>();
 
 const { t } = useI18n();
+const speeds = computed(() =>
+  REPLAY_SPEEDS.map(value => ({
+    value,
+    label: t("replay.speedValue", { speed: value })
+  }))
+);
 </script>
 
 <template>
@@ -53,6 +63,22 @@ const { t } = useI18n();
           :disable="busy"
           @click="$emit('restart')"
         />
+        <div class="row items-center no-wrap">
+          <span id="replay-speed-label" class="q-mr-sm">{{
+            t("replay.speed")
+          }}</span>
+          <q-btn-toggle
+            v-model="speed"
+            role="group"
+            aria-labelledby="replay-speed-label"
+            :options="speeds"
+            no-caps
+            unelevated
+            color="white"
+            text-color="primary"
+            toggle-color="primary"
+          />
+        </div>
       </div>
     </div>
     <div>

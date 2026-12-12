@@ -1,7 +1,7 @@
 /// <reference types="@quasar/app-vite/client" />
 
 import type { ValidatedNmeshPackage } from "@meshwork/package-format";
-import type { Guest } from "./protocol";
+import type { Guest, GuestSettingsSnapshot } from "./protocol";
 import { createGuestClient } from "./transport";
 
 interface GuestWorkerUrlPolicy {
@@ -47,9 +47,12 @@ function createBrowserWorker(assetUrl: string): Worker {
 
 export async function createGuest(
   graph: readonly ValidatedNmeshPackage[],
-  root: ValidatedNmeshPackage
+  root: ValidatedNmeshPackage,
+  settings: GuestSettingsSnapshot
 ): Promise<Guest> {
   // Vite supplies this URL only in the browser build; worker transport runs independently in Bun tests.
   const { default: workerUrl } = await import("./guest-worker?worker&url");
-  return createGuestClient(graph, root, () => createBrowserWorker(workerUrl));
+  return createGuestClient(graph, root, settings, () =>
+    createBrowserWorker(workerUrl)
+  );
 }
